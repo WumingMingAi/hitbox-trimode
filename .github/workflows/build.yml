@@ -1,0 +1,89 @@
+name: Tri-Mode CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: scripts/test.sh
+      - name: Exercise the WebHID editor in Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/pip" install 'playwright==1.55.0'
+          "$RUNNER_TEMP/browser/bin/python" tests/editor_browser.py
+  firmware:
+    needs: protocol
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/nrfconnect/sdk-nrf-toolchain@sha256:d5dac06a877ca7f7bc75f851a7720284796424304045dd681cc6c4a29340ef0c
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [hitbox-nrf52840, usb-rx]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bridge
+      - name: Fetch NCS v2.9.2
+        run: |
+          west init -l bridge
+          west update --narrow -o=--depth=1
+      - name: Build NOLOGO UF2 and verify it against zephyr.bin
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          export ZEPHYR_BASE="$PWD/zephyr"
+          mkdir -p package
+          if [[ "$APP" == usb-rx ]]; then
+            west build --no-sysbuild -b nologo_promicro/nrf52840 -d build "bridge/$APP" -- \
+              -DBOARD_ROOT="$PWD/bridge" -DBRIDGE_STAGE=full
+            python3 bridge/scripts/check_receiver_uf2.py build/zephyr/zephyr.uf2 build/zephyr/zephyr.bin
+            cp build/zephyr/zephyr.uf2 package/hitbox-trimode-receiver-full-26000.uf2
+          else
+            west build --no-sysbuild -b nologo_promicro/nrf52840 -d build "bridge/$APP" -- \
+              -DBOARD_ROOT="$PWD/bridge"
+            python3 bridge/scripts/check_uf2.py build/zephyr/zephyr.uf2 build/zephyr/zephyr.bin
+            cp build/zephyr/zephyr.uf2 package/hitbox-trimode-pad-26000.uf2
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-${{ github.sha }}
+          path: package/*.uf2
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [firmware]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish checked firmware and SHA-256 manifest
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(*.uf2)
+          test "${#files[@]}" -eq 2
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          opts=()
+          if [[ "$TAG" == *-* ]]; then opts+=(--prerelease); fi
+          gh release create "$TAG" "${files[@]}" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$TAG" --generate-notes "${opts[@]}"
