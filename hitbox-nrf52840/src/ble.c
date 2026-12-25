@@ -18,7 +18,7 @@ enum { INPUT_REP_IDX = 0 };
 BT_HIDS_DEF(hids_obj, BLE_REPORT_SIZE);
 
 static struct bt_conn *conn;
-static bool booted, subscribed, sending, dirty;
+static bool booted, services_up, subscribed, sending, dirty;
 static uint8_t last_report[BLE_REPORT_SIZE];
 
 static const struct bt_data ad[] = {
@@ -67,8 +67,14 @@ static int hids_init(void)
 
 static void bt_ready(int err)
 {
-    if (err || hids_init()) return;
-    settings_load();
+    if (err) return;
+    if (!services_up) {
+        /* GATT 服务与设置只需注册一次；bt_disable/bt_enable 循环后
+           直接恢复广播即可（服务注册在 bt_dev 中跨启停保留）。 */
+        if (hids_init()) return;
+        settings_load();
+        services_up = true;
+    }
     advertising_start();
 }
 
@@ -110,18 +116,26 @@ BT_CONN_CB_DEFINE(conn_callbacks) = {
 
 int ble_open(void)
 {
-    if (!booted) {
-        booted = true;
-        return bt_enable(bt_ready);
+    if (booted) { /* 栈已启用：只需恢复广播 */
+        int rc = advertising_start();
+        return rc == -EALREADY ? 0 : rc;
     }
-    int rc = advertising_start();
-    return rc == -EALREADY ? 0 : rc;
+    booted = true;
+    int rc = bt_enable(bt_ready);
+    if (rc) booted = false;
+    return rc;
 }
 
 void ble_close(void)
 {
     bt_le_adv_stop();
-    if (conn) bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+    if (booted) {
+        booted = false;
+        /* bt_disable 同步清理连接（会回调 disconnected）并关闭 HCI 驱动；
+           BT_UNINIT_MPSL_ON_DISABLE 使 MPSL 释放外设，把 RADIO 交还 ESB。 */
+        bt_disable();
+    }
+    conn = NULL;
     subscribed = sending = dirty = false;
 }
 
