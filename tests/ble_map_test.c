@@ -14,6 +14,7 @@ static void check(const struct gp_input *p, const uint8_t expect[BLE_REPORT_SIZE
         printf("\n want ");
         for (unsigned i = 0; i < BLE_REPORT_SIZE; ++i) printf("%02x ", expect[i]);
         printf("\n");
+        fflush(stdout);
         assert(0);
     }
 }
@@ -50,8 +51,10 @@ int main(void)
     check(&p, expect);
 
     /* SOCD-resolved direction mixes must read as a centered hat. */
-    p = (struct gp_input){.buttons = 0x0005}; /* left+right */
+    p = (struct gp_input){.buttons = 0x0003}; /* up+down */
     memcpy(expect, neutral, sizeof(expect)); check(&p, expect);
+    p.buttons = 0x000c; /* left+right */
+    check(&p, expect);
 
     puts("BLE gamepad report map vectors passed");
     return 0;
