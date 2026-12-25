@@ -18,7 +18,9 @@ int main(void)
     assert(!chord_tick(&g,K(AUX),5001,true));assert(chord_tick(&g,0,5002,true)==TOGGLE_LOCK);
     uint32_t mode=K(AUX)|K(START);
     chord_tick(&g,mode,0,true);assert(!chord_tick(&g,0,1999,true));
-    chord_tick(&g,mode,3000,true);assert(chord_tick(&g,0,3001,true)==SWITCH_MODE);
+    chord_tick(&g,mode,3000,true);assert(!chord_tick(&g,0,3001,true));
+    chord_tick(&g,mode,4000,true);chord_tick(&g,mode,6000,true);
+    assert(!chord_tick(&g,K(AUX),6001,true));assert(chord_tick(&g,0,6002,true)==SWITCH_MODE);
     c.locked=c.neutral=1;p->socd=SOCD_UP;c.fx.settings.allow[1]=1u<<(A-8);
     fx.playing=63;e.logical=MENU_BITS|K(UP)|K(DOWN)|K(A)|K(MACRO_1);
     assert(gameplay(&e,p,&fx,&c,false,10).buttons==K(A) && !fx.playing && !fx.pulsing);
