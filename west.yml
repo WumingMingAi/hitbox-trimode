@@ -14,5 +14,6 @@ manifest:
           - cmsis
           - nrfxlib
           - segger
+          - tinycrypt  # BT host crypto (BT_RPA/BT_HOST_CRYPTO/BT_GATT_CACHING select it)
   self:
     path: bridge
