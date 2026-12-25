@@ -15,7 +15,7 @@
 #define DEVICE_NAME_LEN (sizeof(DEVICE_NAME) - 1)
 enum { INPUT_REP_IDX = 0 };
 
-BT_HIDS_DEF(hids_obj, 0, BLE_REPORT_SIZE);
+BT_HIDS_DEF(hids_obj, BLE_REPORT_SIZE);
 
 static struct bt_conn *conn;
 static bool booted, subscribed, sending, dirty;
