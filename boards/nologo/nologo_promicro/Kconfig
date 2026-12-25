@@ -1,3 +1,5 @@
 # SPDX-License-Identifier: MIT
 config BOARD_NOLOGO_PROMICRO
 	select SOC_NRF52840_QIAA
+
+rsource "Kconfig.defconfig"

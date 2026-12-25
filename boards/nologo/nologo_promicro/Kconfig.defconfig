@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+
+if BOARD_NOLOGO_PROMICRO
+
+# 板载 nRF52840 的 BLE 控制器：启用蓝牙时默认打开控制器，
+# 使 NCS 的 BT_LL_CHOICE（默认 SoftDevice Link Layer）生效（对齐 NCS 官方板）。
+config BT_CTLR
+	default BT
+
+endif # BOARD_NOLOGO_PROMICRO
