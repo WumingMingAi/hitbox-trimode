@@ -28,11 +28,11 @@ int main(void)
         assert(((chunks[i].data.cfg.ctrl >> 7) & 1) == (i == CFG_CHUNKS - 1));
     }
 
-    /* In-order assembly: byte-exact round trip. */
+    /* In-order assembly: byte-exact round trip, completes on the last chunk. */
     struct cfg_assembly a;
     cfg_assembly_reset(&a);
     for (unsigned i = 0; i < CFG_CHUNKS; ++i)
-        assert(!cfg_assembly_add(&a, &chunks[i]));
+        assert(cfg_assembly_add(&a, &chunks[i]) == (i == CFG_CHUNKS - 1));
     assert(a.token == 0xbeef && memcmp(a.data, msg, CFG_MSG) == 0);
 
     /* Out-of-order arrival completes only on the last missing chunk. */
