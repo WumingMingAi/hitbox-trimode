@@ -6,10 +6,12 @@
 west.yml             NCS v2.9.2 固定版本清单（CI 依据）
 boards/nologo/       NOLOGO 板级定义（本模块引脚兼容，直接复用）
 common/              双应用共享：ESB（air）、配对（match）、协议编解码（protocol.h）、
-                     会话（source/transmitter/uplink）、接收器 USB 复合（match_usb/layout）
-hitbox-nrf52840/     手柄本体应用
-usb-rx/              2.4G 接收器应用（BRIDGE_STAGE=full 时编译 common 的 air/match/match_usb）
-web-configurator/    WebHID 网页配置台（无构建步骤，Pages 直接发布）
+                     无线配置分块（aircfg.h，header-only）、会话（source/transmitter/uplink）、
+                     接收器 USB 复合（match_usb/layout）
+hitbox-nrf52840/     手柄本体应用（aircfg.c = 2.4G 配置隧道 pad 侧）
+usb-rx/              2.4G 接收器应用（tunnel.c = 配置隧道接收器侧；BRIDGE_STAGE=full
+                     时编译 common 的 air/match/match_usb）
+web-configurator/    WebHID + Web Bluetooth 网页配置台（无构建步骤，Pages 直接发布）
 tests/ + scripts/    host 测试与固件校验（CI 的 protocol 作业）
 ```
 
@@ -55,12 +57,20 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 
 ## 4. 蓝牙传输（`hitbox-nrf52840/src/ble.{c,h}` + `ble_map.{c,h}`）
 
-- NCS 自带 HIDS 服务（`bluetooth/services/hids.h`），`BT_HIDS_DEF(hids_obj, 0, BLE_REPORT_SIZE)`（0 输出报告）
+- NCS 自带 HIDS 服务（`bluetooth/services/hids.h`），`BT_HIDS_DEF(hids_obj, BLE_REPORT_SIZE)`——NCS 2.9.2 的变参形式，参数为各输入报告长度（0 输出报告）
 - 9 字节输入报告，84 字节 Game Pad 描述符（见 `ble_map.c` 顶部注释）；`ble_map_encode()` 为纯函数，host 可测
-- 广播名 `HitBox-BT`（prj.conf `CONFIG_BT_DEVICE_NAME`），ONE_TIME 窗口由 adv sent 回调自动续播；`wanted` 标志防止 `ble_close()` 触发的断开回调重启广播
+- 广播名 `HitBox-BT`（prj.conf `CONFIG_BT_DEVICE_NAME`），无限期可连接广播，断开后自动续播；GATT 服务注册在 `services_up` 一次性块内跨启停保留
 - 连接后请求 7.5–10 ms 连接参数并 `bt_conn_set_security(L2)` 触发 Just Works 配对；CCC 加密（`CONFIG_BT_HIDS_DEFAULT_PERM_RW_ENCRYPT`），绑定存 `bt_settings` 分区
 - 发送策略：状态变化才通知；发送中直接返回（连接事件完成后按最新状态续发）；失败置 dirty 重试
 - 修改 `ble_report_map` 后，已配对的 Windows 设备需删除重配（HID 描述符缓存）
+- **BLE 配置模式**（本仓库新增）：AUX+Start+LS 2 秒（`ENTER_CFG` 手势，仅 BLE 传输）→ `ble_config_enter()` 切换广告（名 `HitBox-CFG` + 仅 0xFFA0 UUID）。自定义 GATT 服务 0xFFA0（0xFFA1 = 64B HX 配置读写、0xFFA2 = live notify，开放权限不配对）注册在 `bt_ready` 的 `services_up` 一次性块内，跨 `bt_disable`/`bt_enable` 存活。断开或 60s 无连接退出；配置模式下主循环禁用 5 分钟休眠（GATT 请求在 `ble_step` 里处理，`idle_wait()` 会阻塞它）。`CONFIG_BT_GATT_UUID16_POOL_SIZE=44`、`CHRC_POOL_SIZE=24` 为 0xFFA0/0xFFA1/0xFFA2 三个 UUID16 + 两特性预留；配置连接不配对，Windows 重配对仅涉及 HIDS 描述符变更
+
+## 4.5 无线配置通道（v1.2）
+
+- 空中：`GP_CFG_REQ/DATA/ACK/LIVE` 四帧（protocol.h 0x18–0x1B），64B HX 消息 6 块分装，SOF/EOF 由 ctrl 自证；分块/重组共用 `common/aircfg.h`（header-only，host 可测）
+- 本体：`aircfg.c` 在 `uplink_step` 之前用过滤式 receive 回调截获配置帧（radio.c `radio_receive`），重组后走同一个 `config_command()` 事务；块重发 100ms/放弃 2s，GP_LIVE 60ms（配置分块期间暂停）
+- 接收器：`tunnel.c` 单事务状态机——HX op 1–7 经 `match_usb_config_request` 钩子进入（match_usb_service 对 1–7 **延迟回复**，不立即写 last_feature），ACK Payload 发块、`GP_CFG_DATA` 重组后 `match_usb_reply()`；1500ms 超时发布 r[6]=4；`match_usb_live()` 把 GP_LIVE 镜像为 'H','L' 输入报告（EP 0x85，与 'R','S' 交替）
+- 网页：`HxLink` 基类共享事务引擎；role 2（接收器）与 role 1 一样打开工作区；`BleLink` 走 Web Bluetooth
 
 ## 5. NVS 布局（本体）
 
@@ -75,7 +85,7 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 ## 6. 测试
 
 `scripts/test.sh`（CI protocol 作业）：
-- `protocol_test` 线格式向量；`engine_test` SOCD/映射；`effects_test` 连发宏；`store_test` NVS 迁移；`controls_test` 组合键手势（含 SWITCH_MODE）；`ble_map_test` 蓝牙报告向量；`single/full/console` 会话链路；`survey_test` 信道勘测；`web_test.mjs` + `editor_browser.py` 网页配置台
+- `protocol_test` 线格式向量（含四个配置帧）；`aircfg_test` 配置分块/重组；`engine_test` SOCD/映射；`effects_test` 连发宏；`store_test` NVS 迁移；`controls_test` 组合键手势（含 SWITCH_MODE/ENTER_CFG）；`ble_map_test` 蓝牙报告向量；`single/full/console` 会话链路；`survey_test` 信道勘测；`web_test.mjs`（接收器隧道语义 + BLE link/live 重组）+ `editor_browser.py`（含接收器角色全流程）网页配置台
 - 接收器：`xinput_test` 玩家灯解析；`multislot_test` 多槽 hub；`esb_test` ESB 会话（发射端复用 `common/transmitter.c`，与 radio-tx 版本一致）
 
 本地跑：`scripts/test.sh`（需要 cc + node）；网页编辑器测试需 Playwright。
@@ -83,6 +93,7 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 ## 7. 扩展方向
 
 - **OLED 屏（已可用）**：模块实物引出 P1.01/P1.02/P1.07；`app.overlay` 的 i2c0 默认就是 P1.02/P1.07，接 SSD1306 零固件改动，网页配置台把 accessory 设为 SSD1306 即可。`display.c` 的 `indicators.transport` 已渲染 USB/2G/BT 与电量、按键状态。P1.01 可作屏 RST；P0.13 未引出，RGB 仍需改版
-- **网页改蓝牙设置**：`config.c` 的 CMD_READ 扩展能力字节（r[31]=13）与 `web-configurator/model.mjs` 同步扩展，可加 transport/广播名编辑
+- **无线改键/验键（已完成）**：2.4G 经接收器隧道、蓝牙经配置模式，见 §4.5 与 PROTOCOL_SPEC v1.2
+- **网页改蓝牙设置**：`config.c` 的 CMD_READ 扩展能力字节与 `web-configurator/model.mjs` 同步扩展，可加 transport/广播名编辑（配置通道已通，只差字段）
 - **蓝牙省电**：休眠后降为慢速广播（`BT_GAP_ADV_SLOW_INT`）
 - **hat+摇杆双输出**：蓝牙报告映射里 hat 与轴并存时同时输出

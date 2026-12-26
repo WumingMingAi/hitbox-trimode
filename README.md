@@ -8,6 +8,7 @@
 - **SOCD 清洗**：中立 / 上优先 / 后输入优先 / 先输入优先，4 配置档，连发与宏，全部网页可调
 - **模式切换**：硬件总电源开关决定有线/无线；无线内 **AUX+Start 长按 2 秒**在 2.4G ↔ 蓝牙间切换（断电记忆）
 - **可选 OLED 屏**：SSD1306 接模块 P1.02/P1.07（供电接 VDD），实时显示当前模式（USB / 2G / BT）、电池电量与 18 键按下状态，网页开启、闲置自动熄屏（接线与排障见[用户手册第 9 节](docs/USER_GUIDE.md)）
+- **无线改键 / 按键测试（与有线一致）**：2.4G 网页连接收器即可读取本体配置、实时显示 18 键；蓝牙按 AUX+Start+LS 进入配置模式后网页蓝牙直连（协议见 [PROTOCOL_SPEC v1.2](docs/PROTOCOL_SPEC.md)）
 
 固件源自 [SkyWithClouds/nrf52840-wireless-hitbox](https://github.com/SkyWithClouds/nrf52840-wireless-hitbox) 与 [SkyWithClouds/gp2040-wireless](https://github.com/SkyWithClouds/gp2040-wireless)（MIT），本仓库在其上新增蓝牙传输与三模状态机。详细使用说明见 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)，开发说明见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)，无线协议见 [docs/PROTOCOL_SPEC.md](docs/PROTOCOL_SPEC.md)。
 
@@ -59,6 +60,7 @@
 ## 日常使用
 
 - **模式切换**：插上数据线（且电脑完成枚举）自动进有线；拔线回无线。无线状态下 **AUX+Start 按住 2 秒再松开**切换 2.4G ↔ 蓝牙，选择断电记忆
+- **无线改键 / 验键**：2.4G——接收器插电脑，网页连接接收器即可（界面与有线相同）；蓝牙——**AUX+Start+LS 按住 2 秒**进配置模式（广播名变 HitBox-CFG，手柄连接会断开），网页「蓝牙配置连接」，断开后自动恢复手柄
 - **2.4G 配对**：接收器与本体出厂参数即可互连（网络 ID `B74632DA`、信道 40）；换 ID/信道/槽位用网页「无线匹配与接收器管理」；本体近场配对用 AUX+LS+RS 按住 2 秒
 - **改键 / SOCD / 连发 / 宏**：有线连接本体，桌面 Chrome/Edge 打开网页配置台，连接设备后修改，保存即写入 NVS
 - **锁键**：AUX+Start+Back 长按 2 秒；**进刷机盘**：有线状态下 AUX+Back+Guide 长按 5 秒
