@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef GP_AIRCFG_H
-#define GP_AIRCFG_H
+#ifndef GP_AIRCHUNK_H
+#define GP_AIRCHUNK_H
 
 #include "protocol.h"
 

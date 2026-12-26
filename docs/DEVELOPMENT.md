@@ -6,7 +6,7 @@
 west.yml             NCS v2.9.2 固定版本清单（CI 依据）
 boards/nologo/       NOLOGO 板级定义（本模块引脚兼容，直接复用）
 common/              双应用共享：ESB（air）、配对（match）、协议编解码（protocol.h）、
-                     无线配置分块（aircfg.h，header-only）、会话（source/transmitter/uplink）、
+                     无线配置分块（airchunk.h，header-only）、会话（source/transmitter/uplink）、
                      接收器 USB 复合（match_usb/layout）
 hitbox-nrf52840/     手柄本体应用（aircfg.c = 2.4G 配置隧道 pad 侧）
 usb-rx/              2.4G 接收器应用（tunnel.c = 配置隧道接收器侧；BRIDGE_STAGE=full
@@ -67,7 +67,7 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 
 ## 4.5 无线配置通道（v1.2）
 
-- 空中：`GP_CFG_REQ/DATA/ACK/LIVE` 四帧（protocol.h 0x18–0x1B），64B HX 消息 6 块分装，SOF/EOF 由 ctrl 自证；分块/重组共用 `common/aircfg.h`（header-only，host 可测）
+- 空中：`GP_CFG_REQ/DATA/ACK/LIVE` 四帧（protocol.h 0x18–0x1B），64B HX 消息 6 块分装，SOF/EOF 由 ctrl 自证；分块/重组共用 `common/airchunk.h`（header-only，host 可测）
 - 本体：`aircfg.c` 在 `uplink_step` 之前用过滤式 receive 回调截获配置帧（radio.c `radio_receive`），重组后走同一个 `config_command()` 事务；块重发 100ms/放弃 2s，GP_LIVE 60ms（配置分块期间暂停）
 - 接收器：`tunnel.c` 单事务状态机——HX op 1–7 经 `match_usb_config_request` 钩子进入（match_usb_service 对 1–7 **延迟回复**，不立即写 last_feature），ACK Payload 发块、`GP_CFG_DATA` 重组后 `match_usb_reply()`；1500ms 超时发布 r[6]=4；`match_usb_live()` 把 GP_LIVE 镜像为 'H','L' 输入报告（EP 0x85，与 'R','S' 交替）
 - 网页：`HxLink` 基类共享事务引擎；role 2（接收器）与 role 1 一样打开工作区；`BleLink` 走 Web Bluetooth

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "ble.h"
-#include "aircfg.h"
+#include "airchunk.h"
 #include "ble_map.h"
 #include "board.h"
 

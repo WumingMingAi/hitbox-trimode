@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #pragma once
 #include "air.h"
-#include "aircfg.h"
+#include "airchunk.h"
 /* Receiver side of the wireless config tunnel: forwards WebHID HX commands
    (opcodes 1-7) to the pad as chunked GP_CFG_REQ ACK payloads, reassembles the
    pad's GP_CFG_DATA reply, publishes it via match_usb_reply(), and acknowledges

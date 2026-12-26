@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #pragma once
 #include "air.h"
+#include "airchunk.h"
 #include "board.h"
 #include "config.h"
 /* Pad side of the wireless config tunnel: reassemble GP_CFG_REQ chunks, run the
