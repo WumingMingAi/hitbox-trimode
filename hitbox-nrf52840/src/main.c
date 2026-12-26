@@ -82,7 +82,11 @@ int main(void)
             if (wired_tick(&pad,&keys,&cfg,&bat,ms)) {
                 rescan=true; profile_latched=true; last_battery=ms-5000;
             }
-        } else if (active==TRANSPORT_ESB) radio_step(&pad,k_ticks_to_us_floor32(k_uptime_ticks()),ms);
+        } else if (active==TRANSPORT_ESB) {
+            if (radio_step(&pad,&keys,&bat,&cfg,k_ticks_to_us_floor32(k_uptime_ticks()),ms)) {
+                rescan=true; profile_latched=true; last_battery=ms-5000;
+            }
+        }
         else ble_step(&pad);
         struct indicators view={.keys=keys.stable,.mv=bat.mv,.locked=cfg.locked,.socd=keys.neutral ? SOCD_NEUTRAL : p->socd,.direction=p->output,
             .macros=playback.playing,.turbo=playback.pulsing,.wired=active==TRANSPORT_USB,.transport=active};
