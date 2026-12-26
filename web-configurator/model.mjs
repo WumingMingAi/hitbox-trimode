@@ -18,8 +18,13 @@ function featureBytes(view) {
   if (data.length!==64) throw new Error('设备返回的报告长度异常');
   return data;
 }
-export class Link {
-  constructor(device) { this.device=device; this.token=crypto.getRandomValues(new Uint16Array(1))[0]; }
+const delay = ms => new Promise(ok=>setTimeout(ok,ms));
+/* One HX transaction engine shared by the WebHID and Web Bluetooth transports:
+   token + 12 ms/2500 ms poll + read/save with write-back verification. */
+export class HxLink {
+  constructor() { this.token=crypto.getRandomValues(new Uint16Array(1))[0]; }
+  async send(q) { throw new Error('传输未实现'); }
+  async receive() { throw new Error('传输未实现'); }
   async command(op,slot=0,profile=null,active=0,divider=0,network=null,record=null,rules=null) {
     const q=new Uint8Array(64), token=++this.token & 65535;
     q.set([72,88,1,op,token & 255,token >> 8,0,slot,active,divider]);
@@ -27,16 +32,16 @@ export class Link {
     if (record) q.set(record,10);
     if (rules) q.set([13,...rules],32);
     if (profile) q.set([profile.socd,profile.output,profile.debounce,...profile.map],10);
-    await this.device.sendFeatureReport(0,q);
+    await this.send(q);
     const until=performance.now()+2500;
     do {
-      const r=featureBytes(await this.device.receiveFeatureReport(0));
+      const r=await this.receive();
       if (q.subarray(0,6).every((v,i)=>v===r[i])) {
         if (r[6]) throw new Error(r[6]===3?'写入 Flash 失败，原设置仍有效':
           r[6]===4?'无线传输超时，请靠近接收器后重试':'固件拒绝了配置请求');
         return r;
       }
-      await new Promise(ok=>setTimeout(ok,12));
+      await delay(12);
     } while (performance.now()<until);
     throw new Error('设备应答超时，请重新连接并读取配置');
   }
@@ -74,6 +79,43 @@ export class Link {
         encodeRecord(c.effects,i).join()!==encodeRecord(saved.effects,i).join()))
       throw new Error('外设或宏写后回读不一致');
     return saved;
+  }
+}
+export class Link extends HxLink {
+  constructor(device) { super(); this.device=device; }
+  async send(q) { await this.device.sendFeatureReport(0,q); }
+  async receive() { return featureBytes(await this.device.receiveFeatureReport(0)); }
+}
+/* Web Bluetooth transport for the pad's BLE config mode. The 0xffa2 live
+   notifications arrive as two 20-byte halves of the wired 40-byte report. */
+export class BleLink extends HxLink {
+  constructor(cfgChar, liveChar) { super(); this.cfgChar=cfgChar; this.liveChar=liveChar; }
+  async send(q) { await this.cfgChar.writeValue(q); }
+  async receive() {
+    const r=new Uint8Array(await this.cfgChar.readValue());
+    if (r.length!==64) throw new Error('设备返回的报告长度异常');
+    return r;
+  }
+  detach() { this.liveChar?.removeEventListener('characteristicvaluechanged',this.handler); }
+  async onLive(cb) {
+    const buf=new Uint8Array(38);
+    let have0=false;
+    this.handler=event=>{
+      const d=new Uint8Array(event.target.value.buffer);
+      if (d.length!==20 || d[0]>1) return;
+      buf.set(d.subarray(1),d[0]*19);
+      if (d[0]===0) { have0=true; return; }
+      if (!have0) return; /* orphan second half: self-heals next tick */
+      const view=new Uint8Array(64);
+      view.set(buf.subarray(0,18)); /* 'H','L',1,active,raw,stable */
+      view[32]=buf[12]; view[33]=buf[13]; /* mv */
+      view[34]=buf[14]; /* source */
+      view[35]=buf[15]; view[36]=buf[16]; /* pin_mv */
+      view[39]=buf[17]; /* locked */
+      cb(liveReport(new DataView(view.buffer)));
+    };
+    this.liveChar.addEventListener('characteristicvaluechanged',this.handler);
+    await this.liveChar.startNotifications();
   }
 }
 export function liveReport(view) {

@@ -1,4 +1,5 @@
 """Exercise the shipped configurator with a 64-byte WebHID fixture in Chromium."""
+import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,13 +31,21 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
         class Board extends EventTarget {
             rules=[0,0,0];net=[183,70,50,218,40,1];
             productId=3;
+            role=1;tunnelFail=false;
             async open(){ this.opened=true; }
             async close(){ this.opened=false; }
+            dispatchLive(stable) {
+                const v=new DataView(new ArrayBuffer(64));
+                v.setUint8(0,72);v.setUint8(1,76);v.setUint8(2,1);
+                v.setUint32(8,stable,true);
+                const e=new Event('inputreport');e.device=this;e.reportId=0;e.data=v;
+                this.dispatchEvent(e);
+            }
             async sendFeatureReport(id,q) {
                 if (id || q.length!==64) throw Error('report size');
                 const op=q[3], n=q[7];
                 this.r=new Uint8Array(64); this.r.set(q.slice(0,8));
-                if (op===32) { this.r.set([1,...this.net],7);this.r[63]=13; return; }
+                if (op===32) { this.r.set([this.role,...this.net],7);this.r[63]=13; return; }
                 if (op===1) {this.r.set(rows[n],10);this.r[31]=12;this.r.set([13,...this.rules],32);}
                 if (op===2) this.draft=[structuredClone(rows),structuredClone(fx)];
                 if (op===3) this.draft[0][n]=[...q.slice(10,31)];
@@ -47,10 +56,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
                 if(op===36)this.r[8]=q[8]?1:2;
                 if(op===37 && String.fromCharCode(...q.slice(8,16))!=="UF2!5284")this.r[6]=2;
                 if (op===4) {this.rules=[...q.slice(33,36)]; rows.splice(0,4,...this.draft[0]);fx.splice(0,7,...this.draft[1]); }
+                if (this.tunnelFail && op>=1 && op<=7) this.r[6]=4;
             }
             async receiveFeatureReport(){ return new DataView(this.r.buffer); }
         }
         const hid=new EventTarget(), board=new Board();
+        window.__board=board;
         hid.requestDevice=async()=>[board];
         Object.defineProperty(navigator,'hid',{value:hid,configurable:true});
     }""")
@@ -97,6 +108,23 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
     expect(page.locator('#led-map')).not_to_be_visible()
     page.locator('#steps button').first.click()
     expect(page.locator('#steps .step')).to_have_count(0)
+    # Receiver (role 2): config over the 2.4G tunnel plus the 'H','L' live mirror.
+    page.evaluate("async () => { window.__board.role=2; window.__board.productId=4; }")
+    page.locator('#connect').click()  # disconnect pad
+    page.locator('#connect').click()  # reconnect as receiver
+    expect(page.locator('#role')).to_have_text('PC 迷你接收器')
+    expect(page.locator('#status')).to_contain_text('已通过接收器读取本体配置')
+    page.locator('#mapping').select_option('12')
+    page.locator('#save').click()
+    expect(page.locator('#status')).to_contain_text('已写入')
+    page.evaluate("async () => { window.__board.dispatchLive(1<<5); }")
+    expect(page.locator('#pad button').nth(5)).to_have_class(re.compile(r'\bheld\b'))
+    expect(page.locator('#stats')).to_be_visible()
+    expect(page.locator('#teststate')).to_contain_text('实时测试')
+    page.evaluate("async () => { window.__board.tunnelFail=true; }")
+    page.locator('#save').click()
+    expect(page.locator('#status')).to_contain_text('无线传输超时')
+    page.evaluate("async () => { window.__board.tunnelFail=false; }")
     assert not errors, errors
     chrome.close()
     server.shutdown()

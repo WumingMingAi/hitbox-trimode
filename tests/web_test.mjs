@@ -64,3 +64,40 @@ tunnelFail=true;
 await assert.rejects(rxLink.save(initial),/无线传输超时/);
 tunnelFail=false;
 console.log('Receiver tunnel read/save and r[6]=4 timeout error passed');
+const {BleLink}=await import('../web-configurator/model.mjs');
+// BLE config characteristic fake: same pad transaction semantics as the
+// WebHID fake, replies served from readValue().
+const bleChar={
+  async writeValue(q){ await fake.sendFeatureReport(0,q); },
+  async readValue(){ return reply; }
+};
+const bleListeners=[];
+const bleLive={
+  addEventListener(t,f){ bleListeners.push(f); },
+  removeEventListener(t,f){ const i=bleListeners.indexOf(f); if(i>=0)bleListeners.splice(i,1); },
+  async startNotifications(){}
+};
+const ble=new BleLink(bleChar,bleLive);
+stored=defaults();
+assert.deepEqual(await ble.read(),defaults());
+assert.deepEqual(await ble.save(initial),initial);
+// Live reassembly: 2×20B halves of the 40-byte wired report.
+let liveState=null;
+await ble.onLive(s=>{liveState=s;});
+const fire=(tag,bytes)=>{
+  const d=new Uint8Array(20);d[0]=tag;d.set(bytes,1);
+  /* Real Web Bluetooth delivers event.target.value as a DataView. */
+  bleListeners.forEach(f=>f({target:{value:new DataView(d.buffer)}}));
+};
+const content=new Uint8Array(38);
+content.set([72,76,1,2]);content[8]=8;content[12]=0x99;content[13]=0x0f;
+content[14]=3;content[15]=0x3c;content[16]=0x0f;content[17]=1;
+fire(1,content.subarray(19));assert.equal(liveState,null); /* orphan second half dropped */
+fire(0,content.subarray(0,19));assert.equal(liveState,null); /* first half cached */
+fire(1,content.subarray(19));
+assert.equal(liveState.pressed,8);assert.equal(liveState.mv,3993);assert.equal(liveState.source,3);
+assert.equal(liveState.pinMv,3900);assert.equal(liveState.locked,true);assert.equal(liveState.profile,2);
+fire(0,content.subarray(0,19));fire(0,content.subarray(0,19)); /* duplicate first half */
+fire(1,content.subarray(19));assert.equal(liveState.pressed,8);
+ble.detach();assert.equal(bleListeners.length,0);
+console.log('BLE config read/save and live notify reassembly passed');
