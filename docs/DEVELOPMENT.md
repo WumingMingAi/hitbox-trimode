@@ -82,7 +82,7 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 
 ## 7. 扩展方向
 
-- **模式指示灯**：本模块无备用 GPIO。若改版引出 P1.02/P1.07/P0.13，`display.c` 的 `indicators.transport` 已渲染 USB/2G/BT，接 OLED/二进制 LED 即可显示
+- **OLED 屏（已可用）**：模块实物引出 P1.01/P1.02/P1.07；`app.overlay` 的 i2c0 默认就是 P1.02/P1.07，接 SSD1306 零固件改动，网页配置台把 accessory 设为 SSD1306 即可。`display.c` 的 `indicators.transport` 已渲染 USB/2G/BT 与电量、按键状态。P1.01 可作屏 RST；P0.13 未引出，RGB 仍需改版
 - **网页改蓝牙设置**：`config.c` 的 CMD_READ 扩展能力字节（r[31]=13）与 `web-configurator/model.mjs` 同步扩展，可加 transport/广播名编辑
 - **蓝牙省电**：休眠后降为慢速广播（`BT_GAP_ADV_SLOW_INT`）
 - **hat+摇杆双输出**：蓝牙报告映射里 hat 与轴并存时同时输出
