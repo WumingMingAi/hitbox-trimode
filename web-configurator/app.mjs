@@ -27,7 +27,7 @@ function elements() {
 }
 function render() {
   const p=config.profiles[tab];
-  const editing=!device || role===1 || role===-1;
+  const editing=!device || role===1 || role===2 || role===-1;
   document.querySelector('.workspace').hidden=!editing;
   document.querySelector('.workspace').style.display=editing?'':'none';
   const showEffects=editing && config.schema===2;
@@ -109,8 +109,9 @@ $('connect').onclick=()=>work(async()=>{
       maintenance=r[63]===13; role=r[7]; if(!roleNames[role] || !role) throw new Error('设备角色无效');
       $('netid').value=hex(r.slice(8,12)); $('channel').value=r[12]; $('slots').value=r[13];
     } catch(e) { if(chosen.productId!==3) throw e; role=-1; }
-    if(role===1 || role===-1) {config=await link.read(); tab=config.active;}
-    setStatus(role===-1?'已读取旧版配置档；无线匹配需要升级固件。':'已读取设备配置。');
+    if(role===1 || role===2 || role===-1) {config=await link.read(); tab=config.active;}
+    setStatus(role===2?'已通过接收器读取本体配置（2.4G 隧道）。':
+      role===-1?'已读取旧版配置档；无线匹配需要升级固件。':'已读取设备配置。');
   } catch(e) {resetDevice(); await chosen.close().catch(()=>{}); throw e;}
 });
 navigator.hid?.addEventListener('disconnect',event=>{

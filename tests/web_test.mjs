@@ -46,3 +46,21 @@ const status=new DataView(new ArrayBuffer(64));
 status.setUint8(19,1);status.setUint32(24,314,true);
 assert.deepEqual(slotStats(status)[1],[2,'在线',0,314,0,0]);
 assert.equal(slotStats(status)[0][1],'离线');
+// Receiver tunnel semantics: MATCH_READ reports role 2, ops 1-7 relay to the pad.
+let tunnelFail=false;
+const rx={
+  async sendFeatureReport(id,q) {
+    await fake.sendFeatureReport(id,q);
+    if(q[3]===32){reply[7]=2;reply[63]=13;reply.set([0xb7,0x46,0x32,0xda],8);reply[12]=40;reply[13]=2;}
+    if(q[3]>=1 && q[3]<=7 && tunnelFail) reply[6]=4;
+  },
+  async receiveFeatureReport(){return new DataView(reply.buffer);}
+};
+const rxLink=new Link(rx);
+stored=defaults();
+assert.deepEqual(await rxLink.read(),defaults());
+assert.deepEqual(await rxLink.save(initial),initial);
+tunnelFail=true;
+await assert.rejects(rxLink.save(initial),/无线传输超时/);
+tunnelFail=false;
+console.log('Receiver tunnel read/save and r[6]=4 timeout error passed');
