@@ -87,7 +87,6 @@ static void live_ccc_changed(const struct bt_gatt_attr *attr, uint16_t value)
     ARG_UNUSED(attr);
     live_ccc = value == BT_GATT_CCC_NOTIFY;
 }
-static uint8_t live_ccc_store[BT_GATT_CCC_MAX];
 static struct bt_gatt_attr cfg_attrs[] = {
     BT_GATT_PRIMARY_SERVICE(BT_UUID_DECLARE_16(0xffa0)),
     BT_GATT_CHARACTERISTIC(BT_UUID_DECLARE_16(0xffa1),
@@ -95,7 +94,8 @@ static struct bt_gatt_attr cfg_attrs[] = {
         BT_GATT_PERM_READ | BT_GATT_PERM_WRITE, cfg_read, cfg_write, NULL),
     BT_GATT_CHARACTERISTIC(BT_UUID_DECLARE_16(0xffa2),
         BT_GATT_CHRC_NOTIFY, BT_GATT_PERM_NONE, NULL, NULL, NULL),
-    BT_GATT_CCC(live_ccc_store, live_ccc_changed),
+    /* NCS 2.9.2 形式：BT_GATT_CCC(回调, 权限)，CCC 存储由栈托管 */
+    BT_GATT_CCC(live_ccc_changed, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE),
 };
 static struct bt_gatt_service cfg_svc = BT_GATT_SERVICE(cfg_attrs);
 
@@ -257,7 +257,7 @@ static void sent_cb(struct bt_conn *c, void *user_data)
     sending = false;
 }
 
-void ble_step(const struct gp_input *pad, const struct engine *keys,
+bool ble_step(const struct gp_input *pad, const struct engine *keys,
               const struct battery *bat, struct configuration *cfg, uint32_t ms)
 {
     if (!booted)
