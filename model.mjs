@@ -32,7 +32,8 @@ export class Link {
     do {
       const r=featureBytes(await this.device.receiveFeatureReport(0));
       if (q.subarray(0,6).every((v,i)=>v===r[i])) {
-        if (r[6]) throw new Error(r[6]===3?'写入 Flash 失败，原设置仍有效':'固件拒绝了配置请求');
+        if (r[6]) throw new Error(r[6]===3?'写入 Flash 失败，原设置仍有效':
+          r[6]===4?'无线传输超时，请靠近接收器后重试':'固件拒绝了配置请求');
         return r;
       }
       await new Promise(ok=>setTimeout(ok,12));
