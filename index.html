@@ -5,7 +5,7 @@
 <header><div class="brand"><span class="mark" aria-hidden="true">✣</span> HITBOX <span>/</span> 配置台</div>
 <a href="https://github.com/SkyWithClouds/nrf52840-wireless-hitbox">GitHub ↗</a></header>
 <main><div class="top"><div><h1>按键配置</h1><p id="status" role="status">离线编辑 · 连接发射板可读取配置和测试按键。</p></div>
-<button id="connect" class="primary">连接设备</button></div>
+<button id="connect" class="primary">连接设备</button><button id="connect-ble">蓝牙配置连接</button></div>
 <div class="workspace"><section class="panel surface"><div class="panelhead"><h2>Hitbox 面板</h2><span id="teststate">实时测试未连接</span></div>
 <div class="pad-scroll"><div id="pad" aria-label="18 键布局"></div></div>
 <div class="selection"><label for="mapping" id="keyname"></label><select id="mapping"></select></div>
@@ -44,6 +44,7 @@
 <div id="steps"></div><button id="add-step" type="button">添加一步</button></fieldset></section>
 <section class="panel network"><div class="panelhead"><h2>无线匹配与接收器管理</h2><span id="role">未连接</span></div>
 <p>发射端和接收端使用相同的网络 ID 与信道；每台发射端选择独立槽位。</p>
+<p>无线改键与按键测试：2.4G 直接连接接收器即可；蓝牙模式下先在本体上按住 <b>AUX+Start+LS 2 秒</b> 进入配置模式（广播名变为 HitBox-CFG），再点上方「蓝牙配置连接」。</p>
 <fieldset id="rf-fields" disabled><label>网络 ID（8 位十六进制）<input id="netid" maxlength="8" value="B74632DA" spellcheck="false"></label>
 <button id="random" type="button">随机生成</button>
 <label>信道<select id="channel"></select></label><label><span id="slot-label">发射槽位</span><select id="slots"></select></label>

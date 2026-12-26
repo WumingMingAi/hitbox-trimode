@@ -1,7 +1,7 @@
 import {effectsEditor} from './editor.mjs';
-import {scanPage,pins,actions,defaults,validate,Link,liveReport,networkBytes,slotStats} from './model.mjs';
+import {scanPage,pins,actions,defaults,validate,Link,BleLink,liveReport,networkBytes,slotStats} from './model.mjs';
 const $=id=>document.getElementById(id);
-let config=defaults(), tab=0, key=0, device=null, link=null, busy=false;
+let config=defaults(), tab=0, key=0, device=null, ble=null, link=null, busy=false;
 const xy=[[11,56],[21,52],[31,56],[37,80],[52,45],[64,38],[76,40],[88,47],
           [52,66],[64,59],[76,61],[88,68],[22,19],[33,19],[44,19],[55,19],[66,19],[77,19]];
 const setStatus=text=>{$('status').textContent=text;};
@@ -58,11 +58,13 @@ function render() {
   $('debounce').value=p.debounce; $('debval').textContent=p.debounce+' ms';
   $('active').selectedIndex=config.active; $('divider').value=config.divider/10;
   $('connect').textContent=device?'断开设备':'连接设备'; $('connect').disabled=busy;
+  $('connect-ble').textContent=ble?'断开蓝牙':'蓝牙配置连接'; $('connect-ble').disabled=busy || !!device;
   $('save').disabled=!link || busy;
   for(const id of ['mapping','socd','output','debounce','active','divider','import','export']) $(id).disabled=busy;
 }
 function resetDevice() {
   device?.removeEventListener('inputreport',onLive);
+  if(ble) {ble.detach();ble=null;}
   maintenance=false;lastLock=null;recommendation=0;$('spectrum').textContent='';
   device=null; link=null; role=0;
   $('stats').tBodies[0].replaceChildren();
@@ -70,15 +72,7 @@ function resetDevice() {
   for(const id of ['source','battery','liveprofile']) $(id).textContent='—';
   $('teststate').textContent='实时测试未连接'; render();
 }
-function onLive(event) {
-  if(event.device!==device || event.reportId!==0) return;
-  const rows=slotStats(event.data);
-  if(role===2 && rows) {
-    const body=$('stats').tBodies[0]; body.replaceChildren();
-    for(const row of rows) {const tr=body.insertRow();for(const cell of row) tr.insertCell().textContent=cell;}
-    return;
-  }
-  const s=liveReport(event.data); if(!s) return;
+function applyLive(s) {
   Array.from($('pad').children).forEach((b,i)=>b.classList.toggle('held',!!(s.pressed&(1<<i))));
   if(config.rules && lastLock!==null && s.locked!==lastLock) {
     config.rules[1]=Number(s.locked);$('locked').checked=s.locked;
@@ -89,6 +83,17 @@ function onLive(event) {
   $('battery').textContent=s.source ? pct+'% · '+(s.mv/1000).toFixed(2)+' V':'待测';
   $('source').textContent=['无有效读数','P0.04 分压','电池供电','上次拔线读数'][s.source]??'未知';
   $('source').title='P0.04 ADC：'+s.pinMv+' mV';
+}
+function onLive(event) {
+  if(event.device!==device || event.reportId!==0) return;
+  const rows=slotStats(event.data);
+  if(role===2 && rows) {
+    const body=$('stats').tBodies[0]; body.replaceChildren();
+    for(const row of rows) {const tr=body.insertRow();for(const cell of row) tr.insertCell().textContent=cell;}
+    return;
+  }
+  const s=liveReport(event.data); if(!s) return;
+  applyLive(s);
 }
 async function work(task) {
   if(busy) return;
@@ -116,6 +121,27 @@ $('connect').onclick=()=>work(async()=>{
 });
 navigator.hid?.addEventListener('disconnect',event=>{
   if(event.device===device) { resetDevice(); setStatus('设备已拔出，编辑内容仍保留在本页。'); }
+});
+$('connect-ble').onclick=()=>work(async()=>{
+  if(ble) { const gatt=ble.gatt; resetDevice(); gatt.disconnect(); setStatus('已断开蓝牙配置连接。'); return; }
+  if(!navigator.bluetooth) throw new Error('请使用桌面 Chrome 或 Edge，通过 HTTPS 打开配置台。');
+  const fail=()=>{throw new Error('蓝牙连接失败：确认手柄处于配置模式（蓝牙模式下按住 AUX+Start+LS 2 秒）');};
+  const chosen=await navigator.bluetooth.requestDevice({filters:[{name:'HitBox-CFG'}],optionalServices:[0xffa0]});
+  const server=await chosen.gatt.connect().catch(fail);
+  const svc=await server.getPrimaryService(0xffa0).catch(fail);
+  const cfgChar=await svc.getCharacteristic(0xffa1).catch(fail);
+  const liveChar=await svc.getCharacteristic(0xffa2).catch(fail);
+  const b=new BleLink(cfgChar,liveChar);
+  b.gatt=server;
+  chosen.addEventListener('gattserverdisconnected',()=>{
+    if(ble===b) { resetDevice(); setStatus('蓝牙配置连接已断开，手柄恢复游戏广播。'); }
+  });
+  ble=b; link=b; role=1; maintenance=false;
+  try {
+    config=await b.read(); tab=config.active;
+  } catch(e) { resetDevice(); server.disconnect(); throw e; }
+  await b.onLive(applyLive);
+  setStatus('已通过蓝牙读取本体配置，实时测试运行中。');
 });
 $('save').onclick=()=>work(async()=>{
   config=await link.save(config); setStatus('已写入设备，并回读核对配置。');
