@@ -21,6 +21,21 @@ int main(void)
     chord_tick(&g,mode,3000,true);assert(!chord_tick(&g,0,3001,true));
     chord_tick(&g,mode,4000,true);chord_tick(&g,mode,6000,true);
     assert(!chord_tick(&g,K(AUX),6001,true));assert(chord_tick(&g,0,6002,true)==SWITCH_MODE);
+    /* ENTER_CFG needs LS held with AUX+START; adding it mid-chord retimes the
+       new chord so SWITCH_MODE never fires. */
+    uint32_t cfg=K(AUX)|K(START)|K(LS_CLICK);
+    chord_tick(&g,mode,0,true);
+    chord_tick(&g,mode,1500,true);
+    chord_tick(&g,cfg,2000,true);
+    chord_tick(&g,cfg,3999,true);
+    chord_tick(&g,cfg,4100,true);
+    assert(!chord_tick(&g,K(AUX),4200,true));
+    assert(chord_tick(&g,0,4300,true)==ENTER_CFG);
+    /* OPEN_PAIR still fires on its own chord. */
+    uint32_t pair=K(AUX)|K(LS_CLICK)|K(RS_CLICK);
+    chord_tick(&g,pair,0,true);
+    chord_tick(&g,pair,2100,true);
+    assert(chord_tick(&g,0,2101,true)==OPEN_PAIR);
     c.locked=c.neutral=1;p->socd=SOCD_UP;c.fx.settings.allow[1]=1u<<(A-8);
     fx.playing=63;e.logical=MENU_BITS|K(UP)|K(DOWN)|K(A)|K(MACRO_1);
     assert(gameplay(&e,p,&fx,&c,false,10).buttons==K(A) && !fx.playing && !fx.pulsing);
