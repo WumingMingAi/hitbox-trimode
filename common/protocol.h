@@ -14,7 +14,8 @@ enum {
 
 enum gp_type {
     GP_INPUT = 0x10, GP_SYNC, GP_HELLO, GP_OFFER, GP_STATUS, GP_RESET,
-    GP_HEARTBEAT, GP_POLL
+    GP_HEARTBEAT, GP_POLL,
+    GP_CFG_REQ = 0x18, GP_CFG_DATA, GP_LIVE, GP_CFG_ACK
 };
 enum gp_status_flag {
     GP_TX_ACCEPT_VALID = 1, GP_RX_ACCEPT_VALID = 2,
@@ -39,6 +40,24 @@ struct gp_heartbeat {
     bool led_applied_valid;
     uint16_t led_gen;
 };
+/* Wireless config tunnel: GP_CFG_REQ (receiver->pad) and GP_CFG_DATA (pad->receiver)
+   carry a 64-byte HX config message in 6 chunks. ctrl: bits 0-3 chunk index,
+   bit 6 SOF (idx==0), bit 7 EOF (idx==5), bits 4-5 reserved zero. */
+struct gp_cfg {
+    uint16_t token;
+    uint8_t ctrl;
+    uint8_t data[11];
+};
+struct gp_cfg_ack {
+    uint16_t token;
+    uint8_t mask;
+};
+struct gp_live {
+    uint32_t raw, stable;
+    uint16_t mv, pin_mv;
+    uint8_t active, source;
+    bool locked;
+};
 
 /* In-memory API only. No structure in this header is sent via memcpy. */
 struct gp_frame {
@@ -50,6 +69,9 @@ struct gp_frame {
         struct gp_status status;
         enum gp_reset_reason reset_reason;
         struct gp_heartbeat heartbeat;
+        struct gp_cfg cfg;
+        struct gp_cfg_ack cfg_ack;
+        struct gp_live live;
     } data;
 };
 
@@ -102,6 +124,15 @@ static inline bool gp_valid_frame(const struct gp_frame *f)
     case GP_SYNC: return f->data.input.seq == 0;
     case GP_STATUS: return (f->data.status.flags & 0xf0) == 0;
     case GP_INPUT: case GP_HEARTBEAT: case GP_POLL: return true;
+    case GP_CFG_REQ: case GP_CFG_DATA: {
+        unsigned idx = f->data.cfg.ctrl & 0x0f;
+        return idx <= 5 && (f->data.cfg.ctrl & 0x30) == 0 &&
+               ((f->data.cfg.ctrl >> 6) & 1) == (idx == 0) &&
+               ((f->data.cfg.ctrl >> 7) & 1) == (idx == 5);
+    }
+    case GP_CFG_ACK: return f->data.cfg_ack.mask <= 0x3f;
+    case GP_LIVE:
+        return f->data.live.active <= 3 && f->data.live.source <= 3;
     default: return false;
     }
 }
@@ -148,6 +179,27 @@ static inline bool gp_encode(uint8_t *out, size_t n, const struct gp_frame *f)
         gp_write_le(b + 6, 2, f->data.heartbeat.led_gen);
         break;
     case GP_POLL: break;
+    case GP_CFG_REQ: case GP_CFG_DATA: {
+        const struct gp_cfg *s = &f->data.cfg;
+        gp_write_le(b + 1, 2, s->token);
+        b[3] = s->ctrl;
+        memcpy(b + 4, s->data, sizeof s->data);
+        break;
+    }
+    case GP_CFG_ACK:
+        gp_write_le(b + 1, 2, f->data.cfg_ack.token);
+        b[3] = f->data.cfg_ack.mask;
+        break;
+    case GP_LIVE: {
+        const struct gp_live *s = &f->data.live;
+        gp_write_le(b + 1, 4, s->raw);
+        gp_write_le(b + 5, 4, s->stable);
+        gp_write_le(b + 9, 2, s->mv);
+        b[11] = s->active;
+        b[12] = (uint8_t)(s->source | (s->locked ? 4 : 0));
+        gp_write_le(b + 13, 2, s->pin_mv);
+        break;
+    }
     default: return false;
     }
     out[GP_WIRE_SIZE - 1] = gp_crc8(out, GP_WIRE_SIZE - 1);
@@ -206,6 +258,33 @@ static inline bool gp_decode(struct gp_frame *out, const uint8_t *wire, size_t n
         used = 8;
         break;
     case GP_POLL: used = 1; break;
+    case GP_CFG_REQ: case GP_CFG_DATA: {
+        struct gp_cfg *s = &f.data.cfg;
+        s->token = (uint16_t)gp_read_le(b + 1, 2);
+        s->ctrl = b[3];
+        memcpy(s->data, b + 4, sizeof s->data);
+        used = 15;
+        break;
+    }
+    case GP_CFG_ACK:
+        f.data.cfg_ack.token = (uint16_t)gp_read_le(b + 1, 2);
+        f.data.cfg_ack.mask = b[3];
+        used = 4;
+        break;
+    case GP_LIVE: {
+        if (b[12] & 0xf8)
+            return false;
+        struct gp_live *s = &f.data.live;
+        s->raw = (uint32_t)gp_read_le(b + 1, 4);
+        s->stable = (uint32_t)gp_read_le(b + 5, 4);
+        s->mv = (uint16_t)gp_read_le(b + 9, 2);
+        s->active = b[11];
+        s->source = b[12] & 3;
+        s->locked = (b[12] & 4) != 0;
+        s->pin_mv = (uint16_t)gp_read_le(b + 13, 2);
+        used = 15;
+        break;
+    }
     default: return false;
     }
     for (size_t i = used; i < 15; ++i) {

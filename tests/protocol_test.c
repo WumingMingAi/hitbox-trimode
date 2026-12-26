@@ -27,7 +27,15 @@ static const struct vector vectors[] = {
     {{SESSION, GP_HEARTBEAT, {.heartbeat = {0x87654321, true, 0x3412}}},
      "010203040506070816214365870112340000000000000040"},
     {{SESSION, GP_POLL, {.input = {0}}},
-     "0102030405060708170000000000000000000000000000c4"}
+     "0102030405060708170000000000000000000000000000c4"},
+    {{SESSION, GP_CFG_REQ, {.cfg = {0x1234, 0x40, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}}}},
+     "0102030405060708183412400102030405060708090a0b57"},
+    {{SESSION, GP_CFG_DATA, {.cfg = {0x1234, 0x85, {0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88}}}},
+     "0102030405060708193412858081828384858687880000a9"},
+    {{SESSION, GP_CFG_ACK, {.cfg_ack = {0x1234, 0x2a}}},
+     "01020304050607081b34122a000000000000000000000023"},
+    {{SESSION, GP_LIVE, {.live = {0x0002a5a5, 0x0003c3c3, 3993, 3900, 2, 1, true}}},
+     "01020304050607081aa5a50200c3c30300990f02053c0f30"}
 };
 
 static void check_vector(const struct vector *v)
@@ -78,6 +86,14 @@ int main(void)
     check_invalid(5, 9, 0);     /* unknown RESET reason */
     check_invalid(6, 13, 2);    /* invalid LED validity flag */
     check_invalid(7, 9, 1);     /* reserved POLL byte */
+    check_invalid(8, 11, 0x10); /* CFG ctrl reserved bit 4 */
+    check_invalid(8, 11, 0x41); /* CFG SOF bit on chunk 1 */
+    check_invalid(9, 11, 0x05); /* CFG EOF missing on chunk 5 */
+    check_invalid(9, 11, 0x86); /* CFG chunk index 6 */
+    check_invalid(10, 11, 0x40); /* CFG ACK mask bit 6 */
+    check_invalid(10, 12, 1);   /* CFG ACK reserved byte */
+    check_invalid(11, 19, 4);   /* LIVE active profile 4 */
+    check_invalid(11, 20, 0x08); /* LIVE reserved b12 bit 3 */
     uint8_t wire[GP_WIRE_SIZE];
     struct gp_frame f = vectors[0].frame;
     assert(gp_encode(wire, sizeof wire, &f));
@@ -85,5 +101,5 @@ int main(void)
     assert(!gp_decode(&f, wire, sizeof wire + 1));
     f.session = 0;
     assert(!gp_encode(wire, sizeof wire, &f));
-    puts("8 wire vectors, 1536 single-bit errors and malformed records passed");
+    puts("12 wire vectors, 2304 single-bit errors and malformed records passed");
 }
