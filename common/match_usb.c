@@ -19,6 +19,9 @@ static const uint8_t hid_report[] = {
 };
 static struct k_spinlock lock;
 static uint8_t last_feature[HID_BYTES], control_copy[HID_BYTES], idle_rate;
+static uint8_t live_hl[HID_BYTES]; /* 'H','L' mirror of the pad's latest GP_LIVE */
+static bool live_pending;
+void (*match_usb_config_request)(const uint8_t q[64]);
 struct queued_command { atomic_val_t epoch; uint8_t data[HID_BYTES]; };
 K_MSGQ_DEFINE(commands,sizeof(struct queued_command),4,4);
 
@@ -111,6 +114,26 @@ int match_usb_open(unsigned slots)
     usb_set_config(layout.blob);
     return usb_enable(usb_status);
 }
+void match_usb_reply(const uint8_t r[64])
+{
+    k_spinlock_key_t key=k_spin_lock(&lock);
+    memcpy(last_feature,r,64);
+    k_spin_unlock(&lock,key);
+}
+/* Same layout as the pad's wired live report (usb.c): active/raw/stable up
+   front, battery and lock in the tail; the XInput stretch stays zero. */
+void match_usb_live(const struct gp_live *l)
+{
+    live_hl[0]='H'; live_hl[1]='L'; live_hl[2]=1;
+    live_hl[3]=l->active;
+    sys_put_le32(l->raw,live_hl+4);
+    sys_put_le32(l->stable,live_hl+8);
+    sys_put_le16(l->mv,live_hl+32);
+    live_hl[34]=l->source;
+    sys_put_le16(l->pin_mv,live_hl+35);
+    live_hl[39]=(uint8_t)l->locked;
+    live_pending=true;
+}
 unsigned match_usb_epoch(void) { return atomic_get(&epoch); }
 unsigned match_usb_completions(unsigned i) { return atomic_get(&done[i]); }
 uint32_t match_usb_lamp(unsigned i) { return atomic_get(&lamp[i]); }
@@ -133,20 +156,30 @@ void match_usb_service(void)
     struct queued_command cmd;
     if(!k_msgq_get(&commands,&cmd,K_NO_WAIT) && cmd.epoch==atomic_get(&epoch)) {
         uint8_t reply[64]={0};
-        if(!match_command(cmd.data,reply)) {memcpy(reply,cmd.data,6);reply[6]=1;}
-        k_spinlock_key_t key=k_spin_lock(&lock);
-        memcpy(last_feature,reply,64); k_spin_unlock(&lock,key);
+        if(match_command(cmd.data,reply)) {
+            match_usb_reply(reply);
+        } else if (match_usb_config_request && cmd.data[0]=='H' && cmd.data[1]=='X' &&
+                   cmd.data[2]==1 && cmd.data[3]>=1 && cmd.data[3]<=7) {
+            /* HX config opcodes tunnel to the pad; the reply arrives deferred. */
+            match_usb_config_request(cmd.data);
+        } else {
+            memcpy(reply,cmd.data,6);reply[6]=1;
+            match_usb_reply(reply);
+        }
     }
     static uint32_t last;
     uint32_t now=k_uptime_get_32(),n;
     if(!game_count || now-last<150 || !atomic_cas(&live_busy,0,1)) return;
     last=now;
-    memcpy(live_dma,"RS\1",3);live_dma[3]=game_count;
-    for(unsigned i=0;i<game_count;i++) {
-        uint8_t *p=live_dma+4+i*15;
-        const struct rf_stats *s=&match_stats[i];
-        p[0]=s->online;sys_put_le32(s->frames,p+1);sys_put_le32(s->gaps,p+5);
-        sys_put_le32(s->duplicates,p+9);sys_put_le16(MIN(s->timeouts,65535),p+13);
+    if(live_pending) { live_pending=false; memcpy(live_dma,live_hl,64); }
+    else {
+        memcpy(live_dma,"RS\1",3);live_dma[3]=game_count;
+        for(unsigned i=0;i<game_count;i++) {
+            uint8_t *p=live_dma+4+i*15;
+            const struct rf_stats *s=&match_stats[i];
+            p[0]=s->online;sys_put_le32(s->frames,p+1);sys_put_le32(s->gaps,p+5);
+            sys_put_le32(s->duplicates,p+9);sys_put_le16(MIN(s->timeouts,65535),p+13);
+        }
     }
     if(usb_write(0x85,live_dma,64,&n) || n!=64) atomic_clear(&live_busy);
 }
