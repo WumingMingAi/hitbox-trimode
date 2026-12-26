@@ -35,9 +35,13 @@ int main(void)
         assert(cfg_assembly_add(&a, &chunks[i]) == (i == CFG_CHUNKS - 1));
     assert(a.token == 0xbeef && memcmp(a.data, msg, CFG_MSG) == 0);
 
-    /* Out-of-order arrival completes only on the last missing chunk. */
+    /* Out-of-order arrival completes only on the last missing chunk. A chunk
+       arriving before its SOF has no token context and is dropped by design,
+       so the shuffle starts with chunk 0. */
     cfg_assembly_reset(&a);
-    static const unsigned order[CFG_CHUNKS] = {3, 0, 5, 1, 2, 4};
+    assert(!cfg_assembly_add(&a, &chunks[3]));
+    assert(a.mask == 0 && a.token == 0);
+    static const unsigned order[CFG_CHUNKS] = {0, 3, 5, 1, 2, 4};
     for (unsigned i = 0; i < CFG_CHUNKS; ++i) {
         bool done = cfg_assembly_add(&a, &chunks[order[i]]);
         assert(done == (i == CFG_CHUNKS - 1));
