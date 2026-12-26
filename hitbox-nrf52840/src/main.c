@@ -74,6 +74,7 @@ int main(void)
                 updated.transport = cfg.transport==TRANSPORT_BLE ? TRANSPORT_ESB : TRANSPORT_BLE;
                 if (!store_save(&updated)) { cfg.transport=updated.transport; rescan=true; }
             }
+            else if (action==ENTER_CFG && active==TRANSPORT_BLE) ble_config_enter();
             pad=gameplay(&keys,p,&playback,&cfg,gesture.kind!=0,ms);
         }
         if (keys.raw || keys.stable) activity=ms;
@@ -87,13 +88,18 @@ int main(void)
                 rescan=true; profile_latched=true; last_battery=ms-5000;
             }
         }
-        else ble_step(&pad);
+        else if (active==TRANSPORT_BLE) {
+            if (ble_step(&pad,&keys,&bat,&cfg,ms)) {
+                rescan=true; profile_latched=true; last_battery=ms-5000;
+            }
+        }
         struct indicators view={.keys=keys.stable,.mv=bat.mv,.locked=cfg.locked,.socd=keys.neutral ? SOCD_NEUTRAL : p->socd,.direction=p->output,
             .macros=playback.playing,.turbo=playback.pulsing,.wired=active==TRANSPORT_USB,.transport=active};
         if (active==TRANSPORT_USB) view.player=wired_player(match_saved.slots);
         else if (active==TRANSPORT_ESB) radio_indicators(&view,match_saved.slots);
         match_service();
-        bool sleep=active!=TRANSPORT_USB && ms-activity>=300000 && !playback.playing;
+        bool sleep=active!=TRANSPORT_USB && ms-activity>=300000 && !playback.playing
+                   && !ble_config_active();
         accessory_update(&cfg.fx.settings,&view,ms,ms-activity,sleep);
         if (sleep) {
             if (active==TRANSPORT_ESB) { radio_close(); active=TRANSPORT_USB; } /* reopen next loop */

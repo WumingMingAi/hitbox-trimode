@@ -14,7 +14,10 @@ bool wired_active(void);
 int ble_open(void);
 void ble_close(void);
 bool ble_connected(void);
-void ble_step(const struct gp_input *pad);
+bool ble_step(const struct gp_input *pad, const struct engine *keys,
+              const struct battery *bat, struct configuration *cfg, uint32_t ms);
+bool ble_config_enter(void);
+bool ble_config_active(void);
 #include "display.h"
 void accessory_update(const struct settings *s,const struct indicators *v,uint32_t now,
                       uint32_t idle,bool sleep);
