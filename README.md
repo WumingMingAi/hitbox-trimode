@@ -71,6 +71,7 @@
 ```
 hitbox-nrf52840/   手柄本体固件（三模状态机 + ESB + BLE + XInput）
 usb-rx/            2.4G 接收器固件（ESB → USB XInput，多槽位，零改动）
+wipe/              恢复出厂固件（清空设置区后自动重启进 UF2）
 common/            两应用共享的协议 / ESB / 配对代码
 boards/            NOLOGO 板级定义（本模块直接兼容）
 web-configurator/  WebHID 网页配置台（GitHub Pages 发布）

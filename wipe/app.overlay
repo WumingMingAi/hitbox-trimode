@@ -1,0 +1,8 @@
+
+/* Factory-reset target: the 16 KiB block at 0xe8000..0xec000 holds the pad's
+   hitbox_nvs + bt_settings (two 8 KiB partitions) and the receiver's single
+   16 KiB hitbox_nvs. One wipe image serves both devices. */
+&application { reg = <0x26000 0xc2000>; };
+&{/soc/flash-controller@4001e000/flash@0/partitions} {
+    wipe_area: partition@e8000 { label = "wipe-area"; reg = <0xe8000 0x4000>; };
+};

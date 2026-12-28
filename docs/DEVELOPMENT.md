@@ -11,6 +11,7 @@ common/              双应用共享：ESB（air）、配对（match）、协议
 hitbox-nrf52840/     手柄本体应用（aircfg.c = 2.4G 配置隧道 pad 侧）
 usb-rx/              2.4G 接收器应用（tunnel.c = 配置隧道接收器侧；BRIDGE_STAGE=full
                      时编译 common 的 air/match/match_usb）
+wipe/                恢复出厂固件（清 0xe8000–0xec000 设置区后自动重启进 UF2）
 web-configurator/    WebHID + Web Bluetooth 网页配置台（无构建步骤，Pages 直接发布）
 tests/ + scripts/    host 测试与固件校验（CI 的 protocol 作业）
 ```
@@ -23,8 +24,8 @@ tests/ + scripts/    host 测试与固件校验（CI 的 protocol 作业）
 
 `.github/workflows/build.yml`：
 - `protocol`：`scripts/test.sh`（host 测试：协议向量、引擎、SOCD/宏、NVS 迁移、BLE 报告映射、接收器 xinput/多槽/ESB 会话）+ Playwright 网页编辑器测试
-- `firmware`：NCS 工具链容器，`west init -l bridge && west update --narrow` 后分别构建两个应用；pad 用 `check_uf2.py`、接收器用 `check_receiver_uf2.py` 校验 UF2 与 zephyr.bin 一致且落在 0x26000–0xe8000
-- `release`：tag `v*` 时发布两个 .uf2 + SHA256SUMS
+- `firmware`：NCS 工具链容器，`west init -l bridge && west update --narrow` 后分别构建三个应用（pad、receiver、wipe）；pad/wipe 用 `check_uf2.py`、接收器用 `check_receiver_uf2.py` 校验 UF2 与 zephyr.bin 一致且落在 0x26000–0xe8000
+- `release`：tag `v*` 时发布三个 .uf2 + SHA256SUMS
 
 `.github/workflows/pages.yml`：把 `web-configurator/` 发布到 gh-pages 分支（仓库需启用 Pages，Source 选 gh-pages）。
 
@@ -39,6 +40,8 @@ export ZEPHYR_BASE="$PWD/zephyr"
 west build --no-sysbuild -b nologo_promicro/nrf52840 -d build-pad hitbox-nrf52840 -- -DBOARD_ROOT="$PWD"
 # 接收器
 west build --no-sysbuild -b nologo_promicro/nrf52840 -d build-rx usb-rx -- -DBOARD_ROOT="$PWD" -DBRIDGE_STAGE=full
+# 恢复出厂（格式化）
+west build --no-sysbuild -b nologo_promicro/nrf52840 -d build-wipe wipe -- -DBOARD_ROOT="$PWD"
 ```
 
 产物：`build-*/zephyr/zephyr.uf2`。
@@ -75,10 +78,12 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 ## 5. NVS 布局（本体）
 
 ```
-0xe8000–0xea000  hitbox_nvs     配置（记录 3：struct configuration v4）与配对检查点（记录 2）
+0xe8000–0xea000  hitbox_nvs     配置（记录 3：struct configuration v4）与配对网络（记录 2）/检查点（记录 4）
 0xea000–0xec000  bt_settings    蓝牙绑定（zephyr,settings-partition）
 0xec000 起       原厂保留区（勿动）
 ```
+
+接收器同样在 0xe8000 起有一个 16 KiB 的 `hitbox_nvs`（配对网络记录 2）。**刷固件不清 NVS**——UF2 只写 0x26000 起的应用区。`wipe/` 恢复出厂固件抹掉整个 0xe8000–0xec000（本体两个 8 KiB 分区 + 接收器一个 16 KiB 分区都在此范围内，一个镜像双端通用），随后 GPREGRET=0x57 重启进 UF2 盘符。
 
 配置结构 `struct configuration` 尾部追加 `transport` 字段升级到 **v4**；`store.c` 的迁移梯子：v1（87 字节记录 1）→ v2 → v3 → v4（前缀读 + 补默认值），全部有 host 测试覆盖。新增字段必须追加到结构体**末尾**并保持 `offsetof(fx)==87` 静态断言不变。
 

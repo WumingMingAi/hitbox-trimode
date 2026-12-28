@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [hitbox-nrf52840, usb-rx]
+        app: [hitbox-nrf52840, usb-rx, wipe]
     defaults:
       run:
         shell: bash
@@ -48,6 +48,11 @@ jobs:
               -DBOARD_ROOT="$PWD/bridge" -DBRIDGE_STAGE=full
             python3 bridge/scripts/check_receiver_uf2.py build/zephyr/zephyr.uf2 build/zephyr/zephyr.bin
             cp build/zephyr/zephyr.uf2 package/hitbox-trimode-receiver-full-26000.uf2
+          elif [[ "$APP" == wipe ]]; then
+            west build --no-sysbuild -b nologo_promicro/nrf52840 -d build "bridge/$APP" -- \
+              -DBOARD_ROOT="$PWD/bridge"
+            python3 bridge/scripts/check_uf2.py build/zephyr/zephyr.uf2 build/zephyr/zephyr.bin
+            cp build/zephyr/zephyr.uf2 package/hitbox-trimode-wipe-26000.uf2
           else
             west build --no-sysbuild -b nologo_promicro/nrf52840 -d build "bridge/$APP" -- \
               -DBOARD_ROOT="$PWD/bridge"
@@ -80,7 +85,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           files=(*.uf2)
-          test "${#files[@]}" -eq 2
+          test "${#files[@]}" -eq 3
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           opts=()
