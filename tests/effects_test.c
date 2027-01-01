@@ -101,7 +101,7 @@ static void power_and_frame(struct effects fx)
             assert((idle[j] & frame[j])==idle[j]);
             set+=__builtin_popcount((unsigned)(idle[j]^frame[j]));
         }
-        assert(set==7); /* each held key fills its disc beyond the ring (23-16) */
+        assert(set==13); /* each held key fills its disc beyond the ring (25-12) */
     }
     v.keys=0;v.socd=3;v.direction=1;v.player=4;v.wired=true;
     v.turbo=true;v.macros=63;v.mv=4200;oled_frame(frame,&v,&classic,blank,pos);
