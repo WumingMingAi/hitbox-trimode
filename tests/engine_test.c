@@ -63,6 +63,10 @@ int main(void)
 {
     struct configuration c;config_defaults(&c);assert(config_valid(&c));
     struct profile p=c.profiles[0];p.debounce=1;
+    /* Pin the indices the SOCD/axis tests rely on; the shipped default map
+       follows the physical HitBox layout, not this test's arrangement. */
+    p.map[0]=LEFT; p.map[1]=DOWN; p.map[2]=RIGHT; p.map[3]=UP;
+    p.map[8]=A; p.map[9]=B; p.map[10]=RT; p.map[11]=LT;
     for (int mode=0;mode<4;mode++) {
         struct engine e={0}; p.socd=mode;
         engine_scan(&e,&p,K(0),0);
