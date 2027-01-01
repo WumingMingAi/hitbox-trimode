@@ -44,7 +44,7 @@ void config_command(struct editor *e, struct configuration *c, const uint8_t *q,
     }
     case CMD_READ:
         r[32]=13; r[33]=c->eager; r[34]=c->locked; r[35]=c->neutral; r[31]=12; /* extended configuration capability */
-        r[36]=13; /* OLED canvas capability (v1.2.0); r[31] must stay 12 for older pages */
+        r[36]=13; /* OLED canvas capability (v1.3.0); r[31] must stay 12 for older pages */
         r[37]=c->oled.layout; r[38]=c->oled.flags; r[39]=c->oled.height;
         if (slot>=PROFILE_COUNT) { r[6]=2; break; }
         memcpy(r+10,&c->profiles[slot],sizeof(struct profile));
