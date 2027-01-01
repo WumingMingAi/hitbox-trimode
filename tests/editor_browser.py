@@ -31,7 +31,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
         class Board extends EventTarget {
             rules=[0,0,0];net=[183,70,50,218,40,1];
             oled=[0,0,0];canvas=Array(1024).fill(0);
-            keyPos=Array.from({length:18},(_,i)=>[11,33]);
+            keyPos=[[11,33],[11,43],[2,43],[20,43],[38,33],[59,33],[80,33],[101,33],[38,45],[59,45],[80,45],[101,45],[29,55],[41,55],[53,55],[65,55],[77,55],[89,55]];
             rows=rows;
             productId=3;
             role=1;tunnelFail=false;
