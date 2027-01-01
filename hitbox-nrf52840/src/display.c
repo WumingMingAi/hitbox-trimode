@@ -92,25 +92,24 @@ static void circle(uint8_t *f,int cx,int cy,unsigned r,bool fill)
     }
 }
 static void draw_keys(uint8_t *f,const struct indicators *v,
-                      const uint8_t map[][2],const uint8_t *keys,unsigned count)
+                      const uint8_t map[][2],const uint8_t *keys,unsigned count,
+                      const uint8_t key_r[18])
 {
-    /* Each 9x7 cell hosts a disc centered at +4/+3; the five function keys
-       (indices 13-17) render as smaller r=2 discs. */
-    for (unsigned i=0;i<count;i++) {
-        unsigned r = keys[i]>=13 ? 2 : 3;
-        circle(f,(int)map[i][0]+4,(int)map[i][1]+3,r,(v->keys & (1u<<keys[i]))!=0);
-    }
+    /* Each 9x7 cell hosts a disc centered at +4/+3 with the per-key radius. */
+    for (unsigned i=0;i<count;i++)
+        circle(f,(int)map[i][0]+4,(int)map[i][1]+3,key_r[keys[i]],
+               (v->keys & (1u<<keys[i]))!=0);
 }
 static const uint8_t self[18]={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17};
-static void keys18(uint8_t *f,const struct indicators *v)
+static void keys18(uint8_t *f,const struct indicators *v,const uint8_t key_r[18])
 {
-    draw_keys(f,v,xy,self,18);
+    draw_keys(f,v,xy,self,18,key_r);
 }
-/* Single-row 18-key strip for 32-row panels: 7x7 discs, pressed = filled. */
-static void draw_strip(uint8_t *f,const struct indicators *v)
+/* Single-row 18-key strip for 32-row panels: per-key discs, pressed = filled. */
+static void draw_strip(uint8_t *f,const struct indicators *v,const uint8_t key_r[18])
 {
     for (unsigned i=0;i<18;i++)
-        circle(f,(int)(i*7)+3,28,3,(v->keys & (1u<<i))!=0);
+        circle(f,(int)(i*7)+3,28,key_r[i],(v->keys & (1u<<i))!=0);
 }
 /* 8x8 transport icons, row major, MSB left. */
 static const uint8_t icon_usb[8]={0x24,0x24,0xff,0x6c,0x6c,0xff,0x42,0x42};
@@ -141,7 +140,8 @@ static void bar(uint8_t *f,unsigned x,unsigned y,uint16_t mv)
     } else label(f,x+30,y+2,"--");
 }
 void oled_frame(uint8_t f[1024],const struct indicators *v,const struct oled_cfg *o,
-                const uint8_t canvas[1024],const uint8_t key_pos[18][2])
+                const uint8_t canvas[1024],const uint8_t key_pos[18][2],
+                const uint8_t key_r[18])
 {
     static const char *const socd[]={"NEUTRAL","UP","LAST","FIRST"};
     static const char *const dir[]={"DPAD","LS","RS"};
@@ -152,8 +152,8 @@ void oled_frame(uint8_t f[1024],const struct indicators *v,const struct oled_cfg
     if (o->layout==1) {
         /* Minimal: key map plus the battery bar. */
         if (!(o->flags & OLED_FLAG_KEYS)) {
-            if (h32) draw_keys(f,v,xy32b,key32,12);
-            else keys18(f,v);
+            if (h32) draw_keys(f,v,xy32b,key32,12,key_r);
+            else keys18(f,v,key_r);
         }
         if (!(o->flags & OLED_FLAG_BAR)) bar(f,h32?2:0,h32?0:49,v->mv);
         return;
@@ -204,7 +204,7 @@ void oled_frame(uint8_t f[1024],const struct indicators *v,const struct oled_cfg
                 char n[]={(char)('1'+i),0}; label(f,76+5*i,9,n);
             }
         }
-        if (!(o->flags & OLED_FLAG_KEYS)) draw_strip(f,v);
+        if (!(o->flags & OLED_FLAG_KEYS)) draw_strip(f,v,key_r);
         return;
     }
     if (!(o->flags & OLED_FLAG_MACRO) && v->macros) {
@@ -214,5 +214,5 @@ void oled_frame(uint8_t f[1024],const struct indicators *v,const struct oled_cfg
         }
     }
     if (!(o->flags & OLED_FLAG_BAR)) bar(f,0,20,v->mv);
-    if (!(o->flags & OLED_FLAG_KEYS)) draw_keys(f,v,key_pos,self,18);
+    if (!(o->flags & OLED_FLAG_KEYS)) draw_keys(f,v,key_pos,self,18,key_r);
 }

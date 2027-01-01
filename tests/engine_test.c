@@ -41,23 +41,28 @@ static void config_test(void)
     q[3]=CMD_READ;q[7]=0;config_command(&e,&c,q,r,save);
     assert(!r[6] && r[36]==13 && r[37]==2 && r[38]==0x15 && r[39]==1);
 
-    /* Key positions: one 36-byte message carries all 18 pairs. */
+    /* Key positions: one 54-byte message carries all 18 {x,y} pairs and radii. */
     memset(q,0,sizeof(q));q[0]='H';q[1]='X';q[2]=1;
     q[3]=CMD_KEYS_STAGE;config_command(&e,&c,q,r,save);
     assert(r[6]==2); /* outside a transaction */
     q[3]=CMD_BEGIN;config_command(&e,&c,q,r,save);assert(!r[6] && e.editing);
-    q[3]=CMD_KEYS_STAGE;q[10]=5;q[11]=6;q[44]=120;q[45]=60;
+    q[3]=CMD_KEYS_STAGE;q[10]=5;q[11]=6;q[44]=120;q[45]=60;q[46]=1;q[63]=3;
     config_command(&e,&c,q,r,save);
     assert(!r[6] && e.draft.key_pos[0][0]==5 && e.draft.key_pos[0][1]==6 &&
-           e.draft.key_pos[17][0]==120 && e.draft.key_pos[17][1]==60);
+           e.draft.key_pos[17][0]==120 && e.draft.key_pos[17][1]==60 &&
+           e.draft.key_r[0]==1 && e.draft.key_r[17]==3);
     q[3]=CMD_KEYS_STAGE;q[10]=128;q[11]=0; /* x out of range */
     config_command(&e,&c,q,r,save);
     assert(r[6]==2 && e.draft.key_pos[0][0]==5); /* rejected, draft intact */
+    q[3]=CMD_KEYS_STAGE;q[10]=5;q[46]=4; /* radius out of range */
+    config_command(&e,&c,q,r,save);
+    assert(r[6]==2 && e.draft.key_r[0]==1);
     q[3]=CMD_COMMIT;q[8]=c.active;q[9]=c.divider_x10;
     config_command(&e,&c,q,r,save);
-    assert(!r[6] && c.key_pos[0][0]==5 && c.key_pos[17][0]==120);
+    assert(!r[6] && c.key_pos[0][0]==5 && c.key_pos[17][0]==120 &&
+           c.key_r[0]==1 && c.key_r[17]==3);
     q[3]=CMD_KEYS_READ;config_command(&e,&c,q,r,save);
-    assert(!r[6] && r[10]==5 && r[11]==6 && r[44]==120 && r[45]==60);
+    assert(!r[6] && r[10]==5 && r[11]==6 && r[44]==120 && r[45]==60 && r[46]==1 && r[63]==3);
 }
 int main(void)
 {

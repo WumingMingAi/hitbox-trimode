@@ -16,9 +16,10 @@ void config_defaults(struct configuration *c)
         LS_CLICK, LEFT, DOWN, RIGHT, UP, X, Y, RB, LB, A, B, RT, LT,
         START, BACK, GUIDE, RS_CLICK, AUX
     };
-    *c = (struct configuration){.version=6, .transport=TRANSPORT_ESB};
+    *c = (struct configuration){.version=7, .transport=TRANSPORT_ESB};
     effects_defaults(&c->fx);
     memcpy(c->key_pos, default_key_pos, sizeof(c->key_pos));
+    for (unsigned i=0; i<KEY_COUNT; ++i) c->key_r[i] = i>=13 ? 2 : 3;
     for (unsigned i=0; i<PROFILE_COUNT; ++i) {
         c->profiles[i].debounce = 2;
         memcpy(c->profiles[i].map, layout, sizeof(layout));
@@ -35,12 +36,12 @@ bool profile_valid(const struct profile *p)
 bool config_valid(const struct configuration *c)
 {
     if (c->divider_x10 && (c->divider_x10 < 15 || c->divider_x10 > 50)) return false;
-    if (!effects_valid(&c->fx) || c->version != 6 || c->eager>1 || c->locked>1 || c->neutral>1 ||
+    if (!effects_valid(&c->fx) || c->version != 7 || c->eager>1 || c->locked>1 || c->neutral>1 ||
         (c->transport != TRANSPORT_ESB && c->transport != TRANSPORT_BLE) ||
         c->active >= PROFILE_COUNT || c->oled.layout > OLED_LAYOUT_MAX ||
         c->oled.flags > OLED_FLAGS_MAX || c->oled.height > OLED_H32) return false;
     for (unsigned i=0; i<KEY_COUNT; ++i)
-        if (c->key_pos[i][0] > 127 || c->key_pos[i][1] > 63) return false;
+        if (c->key_pos[i][0] > 127 || c->key_pos[i][1] > 63 || !c->key_r[i] || c->key_r[i] > 3) return false;
     for (unsigned i=0; i<PROFILE_COUNT; ++i)
         if (!profile_valid(&c->profiles[i])) return false;
     return true;

@@ -1,5 +1,6 @@
 import {effectsEditor} from './editor.mjs';
 import {oledEditor} from './oled_editor.mjs';
+import {defaultKeyPos} from './oled.mjs';
 import {scanPage,pins,actions,defaults,validate,Link,BleLink,liveReport,networkBytes,slotStats} from './model.mjs';
 const $=id=>document.getElementById(id);
 let config=defaults(), tab=0, key=0, device=null, ble=null, link=null, busy=false;
@@ -20,8 +21,39 @@ function elements() {
   for (const [i,[x,y]] of xy.entries()) {
     const b=document.createElement('button');
     b.className='key'+(i>=13?' small':''); b.style.left=x+'%'; b.style.top=y+'%';
-    b.onclick=()=>{key=i;render();}; $('pad').append(b);
+    $('pad').append(b);
   }
+  /* The pad doubles as the layout editor: drag a key to move it, the slider
+     below sizes it; both mirror into config.keyPos/keyR and the OLED preview. */
+  let dragStart=null, moved=false;
+  Array.from($('pad').children).forEach((b,i)=>{
+    b.addEventListener('pointerdown',e=>{
+      key=i; moved=false; dragStart=[e.clientX,e.clientY];
+      b.setPointerCapture(e.pointerId);
+    });
+    b.addEventListener('pointermove',e=>{
+      if (!dragStart) return;
+      const dx=e.clientX-dragStart[0], dy=e.clientY-dragStart[1];
+      if (!moved && Math.hypot(dx,dy)<6) return;
+      moved=true;
+      const r=$('pad').getBoundingClientRect();
+      const x=Math.max(0,Math.min(127,Math.round((e.clientX-r.left)/r.width*128)));
+      const y=Math.max(0,Math.min(63,Math.round((e.clientY-r.top)/r.height*64)));
+      if (!config.keyPos) config.keyPos=defaultKeyPos.map(p=>[...p]);
+      config.keyPos[i]=[Math.max(0,Math.min(127,x-4)),Math.max(0,Math.min(63,y-3))];
+      b.style.left=config.keyPos[i][0]/128*100+'%';
+      b.style.top=config.keyPos[i][1]/64*100+'%';
+      dirty();
+    });
+    b.addEventListener('pointerup',()=>{dragStart=null; if(moved)render();});
+    b.addEventListener('click',()=>{if(!moved){key=i;render();}});
+  });
+  $('keysize').oninput=()=>{
+    if (!config.keyR) config.keyR=Array(18).fill(3);
+    config.keyR[key]=+$('keysize').value;
+    $('sizeval').textContent=config.keyR[key];
+    dirty();
+  };
   for(let i=0;i<4;i++) {
     const b=document.createElement('button'); b.textContent='0'+(i+1);
     b.onclick=()=>{tab=i;render();}; $('profiles').append(b);
@@ -53,7 +85,12 @@ function render() {
   Array.from($('pad').children).forEach((b,i)=>{
     b.textContent=actions[p.map[i]]; b.title=pins[i]+' · '+b.textContent;
     b.setAttribute('aria-label',b.title); b.setAttribute('aria-pressed',i===key); b.disabled=locks;
+    if (config.keyPos?.[i]) {
+      b.style.left=config.keyPos[i][0]/128*100+'%';
+      b.style.top=config.keyPos[i][1]/64*100+'%';
+    }
   });
+  if (config.keyR) { $('keysize').value=config.keyR[key]; $('sizeval').textContent=config.keyR[key]; }
   Array.from($('profiles').children).forEach((b,i)=>{ b.setAttribute('aria-pressed',i===tab); b.disabled=locks; });
   $('keyname').textContent='按键 '+String(key+1).padStart(2,'0')+' · '+pins[key]; $('mapping').value=p.map[key];
   $('socd').selectedIndex=p.socd; $('output').selectedIndex=p.output;

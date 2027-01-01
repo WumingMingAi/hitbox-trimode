@@ -21,7 +21,8 @@ bool ble_config_active(void);
 #include "display.h"
 void accessory_update(const struct settings *s,const struct indicators *v,
                       const struct oled_cfg *o,const uint8_t canvas[1024],
-                      const uint8_t key_pos[18][2],uint32_t now,uint32_t idle,bool sleep);
+                      const uint8_t key_pos[18][2],const uint8_t key_r[18],
+                      uint32_t now,uint32_t idle,bool sleep);
 unsigned wired_player(unsigned slot);
 void radio_indicators(struct indicators *v,unsigned slot);
 bool accessory_delivered(uint64_t session,uint16_t generation);

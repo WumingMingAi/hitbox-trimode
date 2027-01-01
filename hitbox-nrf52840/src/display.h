@@ -17,6 +17,7 @@ void lights_plan(const struct settings *s,const struct indicators *v,uint32_t no
                  uint32_t idle_ms,bool sleep,struct lighting *out);
 /* Renders the OLED framebuffer: the user's custom art first, then the live
    elements per the layout preset, visibility flags, panel height and the
-   per-key grid positions (18 x {x,y}, customized from the web editor). */
+   per-key grid (18 x {x,y} positions plus 1-3 px disc radii). */
 void oled_frame(uint8_t frame[1024],const struct indicators *v,const struct oled_cfg *o,
-                const uint8_t canvas[1024],const uint8_t key_pos[18][2]);
+                const uint8_t canvas[1024],const uint8_t key_pos[18][2],
+                const uint8_t key_r[18]);

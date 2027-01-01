@@ -12,7 +12,7 @@ process.stdin.on('end', () => {
     for (const s of scenes) {
         const out = new Uint8Array(1024);
         const canvas = Array.from(Buffer.from(s.canvas, 'hex'));
-        renderFrame(out, s.view, s.oled, canvas, s.pos);
+        renderFrame(out, s.view, s.oled, canvas, s.pos, s.r);
         const hex = Buffer.from(out).toString('hex');
         assert.equal(hex, s.frame, `scene ${s.name}: web preview diverges from firmware`);
     }

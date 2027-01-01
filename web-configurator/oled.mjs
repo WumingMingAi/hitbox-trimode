@@ -31,9 +31,11 @@ export const defaultKeyPos = [[2, 39],
              [11, 33], [20, 33], [29, 33], [20, 45],
              [46, 33], [67, 33], [88, 33], [109, 33], [46, 45], [67, 45], [88, 45], [109, 45],
              [58, 55], [72, 55], [86, 55], [100, 55], [114, 55]];
-function drawStrip(f, v) {
+/* Per-key disc radii; the five function keys start smaller. */
+export const defaultKeyR = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2];
+function drawStrip(f, v, keyR) {
     for (let i = 0; i < 18; i++)
-        circle(f, i * 7 + 3, 28, 3, !!(v.keys & (1 << i)));
+        circle(f, i * 7 + 3, 28, keyR[i], !!(v.keys & (1 << i)));
 }
 /* Midpoint circle: outline when idle, filled disk when pressed. */
 function circle(f, cx, cy, r, fill) {
@@ -52,11 +54,9 @@ function circle(f, cx, cy, r, fill) {
         else { x--; err += 2 * (y - x) + 1; }
     }
 }
-function drawKeys(f, v, map, keys) {
-    for (let i = 0; i < keys.length; i++) {
-        const r = keys[i] >= 13 ? 2 : 3; /* the five function keys are smaller */
-        circle(f, map[i][0] + 4, map[i][1] + 3, r, !!(v.keys & (1 << keys[i])));
-    }
+function drawKeys(f, v, map, keys, keyR) {
+    for (let i = 0; i < keys.length; i++)
+        circle(f, map[i][0] + 4, map[i][1] + 3, keyR[keys[i]], !!(v.keys & (1 << keys[i])));
 }
 const iconUsb = [0x24, 0x24, 0xff, 0x6c, 0x6c, 0xff, 0x42, 0x42];
 const iconBt = [0x08, 0x1c, 0x14, 0x7f, 0x14, 0x1c, 0x08, 0x00];
@@ -87,16 +87,18 @@ const dir = ['DPAD', 'LS', 'RS'];
    view: {keys,mv,player,socd,direction,macros,transport,wired,turbo,locked}
    oled: {layout,flags,height} — flags bits hide: 1 bar, 2 mode, 4 keys, 8 socd, 16 macro.
    canvas: Array(1024) of packed bytes.
-   keyPos: 18 x [x,y] grid positions, defaults to defaultKeyPos. */
-export function renderFrame(out, view, oled, canvas, keyPos = defaultKeyPos) {
+   keyPos: 18 x [x,y] grid positions, defaults to defaultKeyPos.
+   keyR: 18 disc radii (1-3), defaults to defaultKeyR. */
+export function renderFrame(out, view, oled, canvas, keyPos = defaultKeyPos,
+                            keyR = defaultKeyR) {
     out.fill(0);
     for (let i = 0; i < 1024; i++) out[i] |= canvas[i];
     if (oled.layout === 3) return; /* pure custom art */
     const h32 = oled.height === 1;
     if (oled.layout === 1) {
         if (!(oled.flags & 4)) {
-            if (h32) drawKeys(out, view, xy32b, key32);
-            else drawKeys(out, view, xy, key18);
+            if (h32) drawKeys(out, view, xy32b, key32, keyR);
+            else drawKeys(out, view, xy, key18, keyR);
         }
         if (!(oled.flags & 1)) bar(out, h32 ? 2 : 0, h32 ? 0 : 49, view.mv);
         return;
@@ -133,7 +135,7 @@ export function renderFrame(out, view, oled, canvas, keyPos = defaultKeyPos) {
             for (let i = 0; i < 6; i++) if (view.macros & (1 << i))
                 label(out, 76 + 5 * i, 9, String(i + 1));
         }
-        if (!(oled.flags & 4)) drawStrip(out, view);
+        if (!(oled.flags & 4)) drawStrip(out, view, keyR);
         return;
     }
     if (!(oled.flags & 16) && view.macros) {
@@ -142,5 +144,5 @@ export function renderFrame(out, view, oled, canvas, keyPos = defaultKeyPos) {
             label(out, 36 + 5 * i, 9, String(i + 1));
     }
     if (!(oled.flags & 1)) bar(out, 0, 20, view.mv);
-    if (!(oled.flags & 4)) drawKeys(out, view, keyPos, key18);
+    if (!(oled.flags & 4)) drawKeys(out, view, keyPos, key18, keyR);
 }

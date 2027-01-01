@@ -24,6 +24,7 @@ struct request {
     struct oled_cfg oled;
     const uint8_t *canvas;
     const uint8_t (*key_pos)[2];
+    const uint8_t *key_r;
     bool blank,sleep;
 };
 static struct request latest;
@@ -42,10 +43,11 @@ K_SEM_DEFINE(pending,0,1);
 
 void accessory_update(const struct settings *s,const struct indicators *v,
                       const struct oled_cfg *o,const uint8_t canvas[1024],
-                      const uint8_t key_pos[18][2],uint32_t now,uint32_t idle,bool sleep)
+                      const uint8_t key_pos[18][2],const uint8_t key_r[18],
+                      uint32_t now,uint32_t idle,bool sleep)
 {
     struct request next={.settings=*s,.view=*v,.oled=*o,.canvas=canvas,.key_pos=key_pos,
-        .blank=idle>=s->idle_sec*1000u,.sleep=sleep};
+        .key_r=key_r,.blank=idle>=s->idle_sec*1000u,.sleep=sleep};
     if (s->accessory==ACCESS_OFF && s->rgb_mode==RGB_OFF) {
         /* A powered-down board has no display telemetry to deliver. */
         next=(struct request){.sleep=true};
@@ -114,7 +116,7 @@ static void draw(const struct request *r,uint32_t now)
             (controller==SH1106 ? i2c_write(bus,sh_pump,sizeof(sh_pump),address) :
                                   i2c_write(bus,pump,sizeof(pump),address))) goto failed;
     }
-    oled_frame(screen,&r->view,&r->oled,r->canvas,r->key_pos);
+    oled_frame(screen,&r->view,&r->oled,r->canvas,r->key_pos,r->key_r);
     /* oled_height encodes 0=64 rows, 1=32 rows: 8 or 4 pages. */
     for (unsigned page=0;page<(oled_height?4:8);page++) {
         if (!screen_wanted(r)) { oled_ready=false; return; } /* service a pending power or pin-mode change */

@@ -21,9 +21,10 @@ enum { OLED_LAYOUT_MAX = 3, OLED_FLAG_BAR = 1, OLED_FLAG_MODE = 2, OLED_FLAG_KEY
 struct oled_cfg { uint8_t layout, flags, height; };
 struct profile { uint8_t socd, output, debounce, map[KEY_COUNT]; };
 /* transport is the last field: appended in NVS schema v4 without moving anything.
-   oled and canvas follow in v5, key_pos in v6; all are pure trailing appends so
-   prefix reads migrate old records byte-exactly (settings inside fx never moved). */
-struct configuration { uint8_t version, active, divider_x10; struct profile profiles[PROFILE_COUNT]; struct effects fx; uint8_t eager, locked, neutral, transport; struct oled_cfg oled; uint8_t canvas[OLED_CANVAS_BYTES]; uint8_t key_pos[18][2]; };
+   oled and canvas follow in v5, key_pos in v6, key_r in v7; all are pure trailing
+   appends so prefix reads migrate old records byte-exactly (settings inside fx
+   never moved). key_r is the per-key disc radius (1-3 px). */
+struct configuration { uint8_t version, active, divider_x10; struct profile profiles[PROFILE_COUNT]; struct effects fx; uint8_t eager, locked, neutral, transport; struct oled_cfg oled; uint8_t canvas[OLED_CANVAS_BYTES]; uint8_t key_pos[18][2]; uint8_t key_r[18]; };
 struct engine {
     uint32_t raw, stable, changed_ms[KEY_COUNT], logical;
     int8_t priority[2]; /* First direction held on each opposing pair. Zero means a tie. */

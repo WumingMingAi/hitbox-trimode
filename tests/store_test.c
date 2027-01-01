@@ -32,14 +32,14 @@ int main(void)
     loaded.transport=TRANSPORT_BLE; c=loaded;
     current_size=offsetof(struct configuration,transport);memcpy(current,&loaded,current_size);current[0]=3;
     memset(&loaded,0,sizeof(loaded));
-    assert(!store_open(&loaded) && loaded.version==6 && loaded.transport==TRANSPORT_ESB && !memcmp(&c,&loaded,offsetof(struct configuration,transport)));
+    assert(!store_open(&loaded) && loaded.version==7 && loaded.transport==TRANSPORT_ESB && !memcmp(&c,&loaded,offsetof(struct configuration,transport)));
     /* v4: oled and canvas migrate as zeros; the rest is byte-exact. */
     loaded.oled=(struct oled_cfg){.layout=2,.flags=0x15,.height=1};
     for (unsigned i=0;i<OLED_CANVAS_BYTES;i+=97) loaded.canvas[i]=1;
     c=loaded;
     current_size=offsetof(struct configuration,oled);memcpy(current,&loaded,current_size);current[0]=4;
     memset(&loaded,0,sizeof(loaded));
-    assert(!store_open(&loaded) && loaded.version==6 &&
+    assert(!store_open(&loaded) && loaded.version==7 &&
            !memcmp(&c,&loaded,offsetof(struct configuration,oled)) &&
            !loaded.oled.layout && !loaded.oled.flags && !loaded.oled.height && !loaded.canvas[97]);
     /* v5: key positions migrate from the default grid. */
@@ -47,13 +47,21 @@ int main(void)
     c=loaded;
     current_size=offsetof(struct configuration,key_pos);memcpy(current,&loaded,current_size);current[0]=5;
     memset(&loaded,0,sizeof(loaded));
-    assert(!store_open(&loaded) && loaded.version==6 &&
+    assert(!store_open(&loaded) && loaded.version==7 &&
            !memcmp(&c,&loaded,offsetof(struct configuration,key_pos)) &&
            loaded.key_pos[0][0]==2 && loaded.key_pos[0][1]==39);
+    /* v6: the per-key disc radii migrate from their defaults. */
+    loaded.key_r[0]=1; loaded.key_r[17]=3;
+    c=loaded;
+    current_size=offsetof(struct configuration,key_r);memcpy(current,&loaded,current_size);current[0]=6;
+    memset(&loaded,0,sizeof(loaded));
+    assert(!store_open(&loaded) && loaded.version==7 &&
+           !memcmp(&c,&loaded,offsetof(struct configuration,key_r)) &&
+           loaded.key_r[0]==3 && loaded.key_r[17]==2);
     loaded.locked=loaded.neutral=loaded.eager=1;c=loaded;
     assert(!store_save(&loaded));memset(&loaded,0,sizeof(loaded));
     assert(!store_open(&loaded) && !memcmp(&c,&loaded,sizeof(c)));
     current_size=-EIO; /* an unreadable record leaves safe defaults */
     assert(store_open(&loaded)<0 && !loaded.fx.settings.accessory && loaded.active==0);
-    puts("Legacy 87-byte profile migration, separate RF record, v2/v3/v4/v5 reboots and failed read passed");
+    puts("Legacy 87-byte profile migration, separate RF record, v2/v3/v4/v5/v6 reboots and failed read passed");
 }

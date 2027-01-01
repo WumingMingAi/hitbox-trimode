@@ -32,6 +32,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
             rules=[0,0,0];net=[183,70,50,218,40,1];
             oled=[0,0,0];canvas=Array(1024).fill(0);
             keyPos=[[2,39],[11,33],[20,33],[29,33],[20,45],[46,33],[67,33],[88,33],[109,33],[46,45],[67,45],[88,45],[109,45],[58,55],[72,55],[86,55],[100,55],[114,55]];
+            keyR=Array.from({length:18},(_,i)=>i>=13?2:3);
             rows=rows;
             productId=3;
             role=1;tunnelFail=false;
@@ -56,8 +57,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
                 if (op===7) this.draft[1][n]=[...q.slice(10,n?61:28)];
                 if (op===8) this.r.set(this.canvas.slice(n*54,n*54+54),10);
                 if (op===9) {const len=n===18?52:54;this.canvas.splice(n*54,len,...q.slice(10,10+len));}
-                if (op===10) this.r.set(this.keyPos.flat(),10);
-                if (op===11) this.keyPos=Array.from({length:18},(_,i)=>[q[10+2*i],q[11+2*i]]);
+                if (op===10) {this.r.set(this.keyPos.flat(),10);this.r.set(this.keyR,46);}
+                if (op===11) {this.keyPos=Array.from({length:18},(_,i)=>[q[10+2*i],q[11+2*i]]);
+                    this.keyR=[...q.slice(46,64)];}
                 if(op===33)this.net=[...q.slice(8,14)];
                 if(op===35){this.r.set([66,2+n*40,n?39:40],8);this.r.fill(90,11,11+(n?39:40));}
                 if(op===36)this.r[8]=q[8]?1:2;
