@@ -14,6 +14,7 @@ struct tunnel {
     struct cfg_assembly asm;
     uint64_t session;
     uint32_t started;
+    uint32_t last_send; /* last request chunk queued; drives the retry round */
     unsigned pipe; /* target slot, learned from GP_LIVE */
 };
 void tunnel_reset(struct tunnel *t);

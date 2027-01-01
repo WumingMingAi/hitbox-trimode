@@ -30,3 +30,5 @@ cc "${rx[@]}" -Icommon -Iusb-rx/src tests/multislot_test.c usb-rx/src/receiver.c
 "$build/multislot"
 cc "${rx[@]}" -Icommon -Iusb-rx/src tests/esb_test.c usb-rx/src/receiver.c common/transmitter.c -o "$build/esb"
 "$build/esb"
+cc "${rx[@]}" -Icommon -Iusb-rx/src -Itests/zephyr_stubs tests/tunnel_test.c usb-rx/src/tunnel.c -o "$build/tunnel"
+"$build/tunnel"

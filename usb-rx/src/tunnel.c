@@ -5,8 +5,11 @@
 #include <string.h>
 
 /* The web polls each command for 2.5 s; this deadline answers r[6]=4 well
-   inside that window when the air link is dead. */
-enum { TUNNEL_DEADLINE_MS = 1500 };
+   inside that window when the air link is dead. The retry round mirrors the
+   pad's own reply retry (aircfg.c CFG_RETRY_MS); a lost chunk strands the
+   pad's assembly until a fresh SOF arrives, so the whole request goes out
+   again while no reply chunk has landed. */
+enum { TUNNEL_DEADLINE_MS = 1500, CFG_REQ_RETRY_MS = 100 };
 
 void tunnel_reset(struct tunnel *t)
 {
@@ -32,7 +35,7 @@ void tunnel_start(struct tunnel *t, const uint8_t q[CFG_MSG], uint64_t session,
     t->token = (uint16_t)(q[4] | (q[5] << 8));
     t->sent = t->got = 0;
     t->session = session;
-    t->started = now;
+    t->started = t->last_send = now;
     cfg_assembly_reset(&t->asm);
     if (!session) {
         /* Pad offline: answer immediately so the web stops polling early. */
@@ -63,9 +66,18 @@ void tunnel_pump(struct tunnel *t, uint32_t now)
             if (!air_send_pipe((uint8_t)t->pipe, &chunks[i]))
                 break; /* ACK FIFO backpressure; retry next tick */
             t->sent |= (uint8_t)(1u << i);
+            t->last_send = now;
         }
         if (t->sent == 0x3f)
             t->phase = T_WAITING;
+    } else if (t->phase == T_WAITING && !t->got &&
+               now - t->last_send >= CFG_REQ_RETRY_MS) {
+        /* A lost chunk or a lost full reply leaves the pad silent. The pad
+           re-syncs its assembly on the SOF chunk and ignores duplicates, so
+           a full re-send round is safe. A partial reply (got != 0) is the
+           pad's own retry to finish, and must not be re-executed. */
+        t->sent = 0;
+        t->phase = T_SENDING;
     }
 }
 
