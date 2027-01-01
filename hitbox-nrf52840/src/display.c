@@ -67,11 +67,9 @@ static void label(uint8_t *f,unsigned x,unsigned y,const char *str)
 static const uint8_t xy[18][2]={{3,26},{15,23},{27,26},{35,39},{55,21},{71,17},{87,18},{103,21},
     {55,35},{71,31},{87,32},{103,35},{17,6},{32,6},{47,6},{62,6},{77,6},{92,6}};
 /* Compact 12-key hitbox map for 32-row panels: direction cross (U, D, L, R)
-   plus the eight action keys; the six top-row keys are omitted. */
+   plus the eight action keys; the six top-row keys are omitted. Shifted
+   below the top battery bar of the minimal layout. */
 static const uint8_t key32[12]={3,1,0,2,4,5,6,7,8,9,10,11};
-static const uint8_t xy32[12][2]={{11,2},{11,14},{2,14},{20,14},
-    {44,2},{66,2},{88,2},{110,2},{44,14},{66,14},{88,14},{110,14}};
-/* Same map shifted below the top battery bar of the minimal layout. */
 static const uint8_t xy32b[12][2]={{11,9},{11,21},{2,21},{20,21},
     {44,9},{66,9},{88,9},{110,9},{44,21},{66,21},{88,21},{110,21}};
 static void draw_keys(uint8_t *f,const struct indicators *v,
