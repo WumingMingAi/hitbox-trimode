@@ -2,7 +2,9 @@ import {defaultEffects,validEffects,encodeRecord,decodeRecord} from './effects.m
 import {defaultKeyPos} from './oled.mjs';
 export const pins = ['P0.06','P0.08','P0.17','P0.20','P0.22','P0.24','P1.00','P0.11','P1.04','P1.06','P0.09','P0.10','P1.11','P1.13','P1.15','P0.02','P0.29','P0.31'];
 export const actions = ['↑','↓','←','→','Start','Back','LS 点击','RS 点击','LB','RB','Guide','AUX','A','B','X','Y','LT','RT','禁用','下一配置','Turbo',...Array.from({length:6},(_,i)=>'宏 '+(i+1))];
-const layout = [2,1,3,0,14,15,9,8,12,13,17,16,5,4,6,7,10,11];
+/* Classic HitBox default: LS beside the directions (up below the L/D/R row),
+   the 4x2 action cluster, then START/BACK/HOME/RS/FN at the top right. */
+const layout = [6,2,1,3,0,14,15,9,8,12,13,17,16,4,5,10,7,11];
 export function defaults() {
   return {schema:2,effects:defaultEffects(),active:0,divider:0,profiles:Array.from({length:4},()=>({socd:0,output:0,debounce:2,map:[...layout]})),oled:{layout:0,flags:0,height:0},keyPos:defaultKeyPos.map(p=>[...p])};
 }
