@@ -66,10 +66,12 @@ void config_command(struct editor *e, struct configuration *c, const uint8_t *q,
         if (!e->editing) { r[6]=2; break; }
         for (unsigned i=0; i<KEY_COUNT; ++i) {
             if (q[10+2*i] > 127 || q[11+2*i] > 63) { r[6]=2; break; }
-            if (!q[46+i] || q[46+i] > 3) { r[6]=2; break; }
+            /* A zero radius keeps the draft value: older pages send only the
+               36 position bytes and leave q[46..63] untouched. */
+            if (q[46+i] > 3) { r[6]=2; break; }
             e->draft.key_pos[i][0]=q[10+2*i];
             e->draft.key_pos[i][1]=q[11+2*i];
-            e->draft.key_r[i]=q[46+i];
+            if (q[46+i]) e->draft.key_r[i]=q[46+i];
         }
         break;
     }

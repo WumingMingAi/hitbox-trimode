@@ -50,7 +50,8 @@ static void config_test(void)
     config_command(&e,&c,q,r,save);
     assert(!r[6] && e.draft.key_pos[0][0]==5 && e.draft.key_pos[0][1]==6 &&
            e.draft.key_pos[17][0]==120 && e.draft.key_pos[17][1]==60 &&
-           e.draft.key_r[0]==1 && e.draft.key_r[17]==3);
+           e.draft.key_r[0]==1 && e.draft.key_r[17]==3 &&
+           e.draft.key_r[1]==3); /* zero radii keep the draft defaults */
     q[3]=CMD_KEYS_STAGE;q[10]=128;q[11]=0; /* x out of range */
     config_command(&e,&c,q,r,save);
     assert(r[6]==2 && e.draft.key_pos[0][0]==5); /* rejected, draft intact */
