@@ -1,17 +1,20 @@
 /* SPDX-License-Identifier: MIT */
 #include "engine.h"
 #define MASK(i) (1u << (i))
-/* GP2040-style default key grid (direction cross, 4x2 action cluster, top row). */
+/* Default key grid, classic HitBox arrangement: LS sits left of the
+   direction row (LEFT/DOWN/RIGHT), UP below centre (thumb position),
+   then the 4x2 action cluster and the five small function keys. */
 static const uint8_t default_key_pos[18][2] = {
-    {11,33},{11,43},{2,43},{20,43},
-    {38,33},{59,33},{80,33},{101,33},{38,45},{59,45},{80,45},{101,45},
-    {29,55},{41,55},{53,55},{65,55},{77,55},{89,55}
+    {2,39},
+    {11,33},{20,33},{29,33},{20,45},
+    {46,33},{67,33},{88,33},{109,33},{46,45},{67,45},{88,45},{109,45},
+    {58,55},{72,55},{86,55},{100,55},{114,55}
 };
 void config_defaults(struct configuration *c)
 {
     static const uint8_t layout[KEY_COUNT] = {
-        LEFT, DOWN, RIGHT, UP, X, Y, RB, LB, A, B, RT, LT,
-        BACK, START, LS_CLICK, RS_CLICK, GUIDE, AUX
+        LS_CLICK, LEFT, DOWN, RIGHT, UP, X, Y, RB, LB, A, B, RT, LT,
+        START, BACK, GUIDE, RS_CLICK, AUX
     };
     *c = (struct configuration){.version=6, .transport=TRANSPORT_ESB};
     effects_defaults(&c->fx);

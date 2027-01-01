@@ -31,7 +31,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
         class Board extends EventTarget {
             rules=[0,0,0];net=[183,70,50,218,40,1];
             oled=[0,0,0];canvas=Array(1024).fill(0);
-            keyPos=[[11,33],[11,43],[2,43],[20,43],[38,33],[59,33],[80,33],[101,33],[38,45],[59,45],[80,45],[101,45],[29,55],[41,55],[53,55],[65,55],[77,55],[89,55]];
+            keyPos=[[2,39],[11,33],[20,33],[29,33],[20,45],[46,33],[67,33],[88,33],[109,33],[46,45],[67,45],[88,45],[109,45],[58,55],[72,55],[86,55],[100,55],[114,55]];
             rows=rows;
             productId=3;
             role=1;tunnelFail=false;
@@ -119,16 +119,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
     page.locator('#oled-height').select_option('0')
     page.locator('#oled-canvas').scroll_into_view_if_needed()
     box = page.locator('#oled-canvas').bounding_box()
-    page.mouse.move(box['x'] + 63 * 4, box['y'] + 36 * 4)  # key 5 disc centre
+    page.mouse.move(box['x'] + 50 * 4, box['y'] + 36 * 4)  # key 5 (X) disc centre
     page.mouse.down()
-    page.mouse.move(box['x'] + 70 * 4, box['y'] + 45 * 4, steps=3)
+    page.mouse.move(box['x'] + 60 * 4, box['y'] + 45 * 4, steps=3)
     page.mouse.up()
     expect(page.locator('#oled-key-map')).to_be_visible()
     expect(page.locator('#oled-key-name')).to_contain_text('按键 6')
     page.locator('#oled-key-map').select_option('25')
     page.locator('#save-fx').click()
     expect(page.locator('#status')).to_contain_text('已写入')
-    assert page.evaluate("() => window.__board.keyPos[5][0]") == 66
+    assert page.evaluate("() => window.__board.keyPos[5][0]") == 56
     assert page.evaluate("() => window.__board.rows[0][3 + 5]") == 25
     page.locator('#connect').click()
     page.locator('#connect').click()

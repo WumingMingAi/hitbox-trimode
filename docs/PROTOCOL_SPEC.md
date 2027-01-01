@@ -225,16 +225,16 @@ PC 固件启动时根据 NVS 构造 N 个 Xbox Vendor Interface 和一个 HID In
 
 ### 配置记录（NVS v6、canvas 与按键位置）
 
-- `struct configuration` 尾部追加 `oled`（layout/flags/height）与 `canvas[1024]` 升级 **v5**，追加 `key_pos[18][2]`（GP2040 布局的 18 键网格位置，默认=出厂网格）升级 **v6**（`offsetof(fx)==87` 不变、`offsetof(canvas)==418`、`offsetof(key_pos)==1442`）；`store.c` 迁移梯子 v1→v2→v3→v4→v5→v6 全部为**前缀读 + 尾部补默认值**，旧记录与新版前缀逐字节对齐。**禁止在 `struct settings`（effects 中间）追加字段**——会破坏旧记录字节对齐；配置级字段一律尾部追加。
+- `struct configuration` 尾部追加 `oled`（layout/flags/height）与 `canvas[1024]` 升级 **v5**，追加 `key_pos[18][2]`（默认布局的 18 键网格位置，默认=出厂网格）升级 **v6**（`offsetof(fx)==87` 不变、`offsetof(canvas)==418`、`offsetof(key_pos)==1442`）；`store.c` 迁移梯子 v1→v2→v3→v4→v5→v6 全部为**前缀读 + 尾部补默认值**，旧记录与新版前缀逐字节对齐。**禁止在 `struct settings`（effects 中间）追加字段**——会破坏旧记录字节对齐；配置级字段一律尾部追加。
 - canvas 是 128×64 单色**页格式位图**（1024 字节，每字节 8 个纵向像素，bit0=顶部），固件 `oled_frame()` 直接 `f[i] |= canvas[i]` 铺底。网页编辑器负责像素网格 ↔ 页格式互转；JSON 导出用普通 Array(1024)（Uint8Array 会 stringify 成对象，导入必坏）。
 - 分页：`q[7]=页号 0–18`，每页 54 字节（`HID_BYTES-10`），第 18 页仅 52 字节（1024−18×54）；STAGE 侧按页长钳制 memcpy，越界页 r[6]=2。
 - 按键位置：单条 36 字节消息（op 10/11，q/r[10..45]=18×{x,y}），x≤127、y≤63；位置指 9×7 格左上角，圆盘中心在 +4/+3。32 行面板的按键条不使用位置表。
 
 ### OLED 渲染语义
 
-- 渲染顺序：canvas 铺底 → 按 `layout` 预设叠加元素（0 GP2040 风格=紧凑状态栏+宏行+电量条+**圆形按键图（key_pos 定位，空闲=圆环，按下=实心圆盘）** / 1 极简=按键图+电量条 / 2 状态栏=图标+玩家+电量条+文字 / 3 纯自定义=只显示 canvas、忽略 flags）→ `flags` 反置位隐藏元素（bit0 电量条 / bit1 模式 / bit2 按键图 / bit3 SOCD 文字 / bit4 宏文字；**bit=1 隐藏**，零值=全显示=旧行为——旧网页保存不会抹掉元素）。
+- 渲染顺序：canvas 铺底 → 按 `layout` 预设叠加元素（0 默认=紧凑状态栏（经典 HitBox 键位：左/下/右横排+下置上键+右上 5 个小功能键）+宏行+电量条+**圆形按键图（key_pos 定位，空闲=圆环，按下=实心圆盘）** / 1 极简=按键图+电量条 / 2 状态栏=图标+玩家+电量条+文字 / 3 纯自定义=只显示 canvas、忽略 flags）→ `flags` 反置位隐藏元素（bit0 电量条 / bit1 模式 / bit2 按键图 / bit3 SOCD 文字 / bit4 宏文字；**bit=1 隐藏**，零值=全显示=旧行为——旧网页保存不会抹掉元素）。
 - 面板高度 `height`：0=64 行（默认）、1=32 行。32 行时按键图变为底部 18 键 7x7 圆形按键条，宏行移至电量条右侧；驱动按高度重初始化（mux 31/63、4/8 页）。
-- 网页预览 `web-configurator/oled.mjs` 是渲染器的逐像素 JS 镜像；CI 黄金向量（`tests/oled_golden.c` 生成 → `tests/oled_parity.mjs` 比对）强制两端一致，改渲染必须同步改 JS 镜像。编辑器在 GP2040 布局下可直接拖动圆盘修改 key_pos，点击按键可用下拉框改映射（写入当前配置档的 map）。
+- 网页预览 `web-configurator/oled.mjs` 是渲染器的逐像素 JS 镜像；CI 黄金向量（`tests/oled_golden.c` 生成 → `tests/oled_parity.mjs` 比对）强制两端一致，改渲染必须同步改 JS 镜像。编辑器在默认布局下可直接拖动圆盘修改 key_pos，点击按键可用下拉框改映射（写入当前配置档的 map）。
 - 接收器隧道门 op 1–**11**（match_usb_service）；旧接收器配新本体时 op 8–11 被拒 r[6]=1——升级需三固件同发。
 
 ### 保存即时性

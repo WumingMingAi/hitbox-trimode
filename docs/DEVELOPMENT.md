@@ -85,7 +85,7 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 
 接收器同样在 0xe8000 起有一个 16 KiB 的 `hitbox_nvs`（配对网络记录 2）。**刷固件不清 NVS**——UF2 只写 0x26000 起的应用区。`wipe/` 恢复出厂固件抹掉整个 0xe8000–0xec000（本体两个 8 KiB 分区 + 接收器一个 16 KiB 分区都在此范围内，一个镜像双端通用），随后 GPREGRET=0x57 重启进 UF2 盘符。
 
-配置结构 `struct configuration` 尾部追加 `transport` 字段升级到 **v4**，追加 `oled`（layout/flags/height）+ `canvas[1024]` 升级到 **v5**（`offsetof(canvas)==418` 静态断言），追加 `key_pos[18][2]`（GP2040 布局按键网格位置，默认=出厂网格）升级到 **v6**（`offsetof(key_pos)==1442`）；`store.c` 的迁移梯子：v1（87 字节记录 1）→ v2 → v3 → v4 → v5 → v6（前缀读 + 补默认值），全部有 host 测试覆盖。新增字段必须追加到结构体**末尾**并保持 `offsetof(fx)==87` 静态断言不变——**settings 长在 effects 中间，禁止在 settings 里加字段**（会破坏旧记录字节对齐），配置级新字段一律走尾部追加。
+配置结构 `struct configuration` 尾部追加 `transport` 字段升级到 **v4**，追加 `oled`（layout/flags/height）+ `canvas[1024]` 升级到 **v5**（`offsetof(canvas)==418` 静态断言），追加 `key_pos[18][2]`（默认布局按键网格位置，默认=出厂网格）升级到 **v6**（`offsetof(key_pos)==1442`）；`store.c` 的迁移梯子：v1（87 字节记录 1）→ v2 → v3 → v4 → v5 → v6（前缀读 + 补默认值），全部有 host 测试覆盖。新增字段必须追加到结构体**末尾**并保持 `offsetof(fx)==87` 静态断言不变——**settings 长在 effects 中间，禁止在 settings 里加字段**（会破坏旧记录字节对齐），配置级新字段一律走尾部追加。
 
 ## 6. 测试
 
@@ -97,7 +97,7 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 
 ## 7. 扩展方向
 
-- **OLED 屏（已可用，v1.3.0 起支持自定义图案）**：模块实物引出 P1.01/P1.02/P1.07；`app.overlay` 的 i2c0 默认就是 P1.02/P1.07，接 SSD1306 零固件改动，网页配置台把 accessory 设为 SSD1306 即可。`display.c` 的 `oled_frame()` 是数据驱动渲染：用户 canvas 位图（configuration.canvas[1024]）铺底 + 布局预设（GP2040/极简/状态/纯自定义）× 元素开关（flags 反置位）× 面板高度 64/32（accessories.c 按高度重初始化 mux）；`web-configurator/oled.mjs` 是逐像素 JS 镜像，CI 用 `tests/oled_golden.c | tests/oled_parity.mjs` 黄金向量保证两端一致。P1.01 可作屏 RST；RGB 仍需改版
+- **OLED 屏（已可用，v1.3.0 起支持自定义图案）**：模块实物引出 P1.01/P1.02/P1.07；`app.overlay` 的 i2c0 默认就是 P1.02/P1.07，接 SSD1306 零固件改动，网页配置台把 accessory 设为 SSD1306 即可。`display.c` 的 `oled_frame()` 是数据驱动渲染：用户 canvas 位图（configuration.canvas[1024]）铺底 + 布局预设（默认/极简/状态/纯自定义）× 元素开关（flags 反置位）× 面板高度 64/32（accessories.c 按高度重初始化 mux）；`web-configurator/oled.mjs` 是逐像素 JS 镜像，CI 用 `tests/oled_golden.c | tests/oled_parity.mjs` 黄金向量保证两端一致。P1.01 可作屏 RST；RGB 仍需改版
 - **无线改键/验键（已完成）**：2.4G 经接收器隧道、蓝牙经配置模式，见 §4.5 与 PROTOCOL_SPEC v1.2
 - **网页改蓝牙设置**：`config.c` 的 CMD_READ 扩展能力字节与 `web-configurator/model.mjs` 同步扩展，可加 transport/广播名编辑（配置通道已通，只差字段）。**能力字节规则：r[31] 永不递增**（旧网页严格相等 `r[31]===12`，递增会把新固件误判为旧版），新能力占用新字节——r[32]=赛事、r[36]=OLED canvas，下一个从 r[40] 起
 - **蓝牙省电**：休眠后降为慢速广播（`BT_GAP_ADV_SLOW_INT`）

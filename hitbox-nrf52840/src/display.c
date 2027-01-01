@@ -94,9 +94,12 @@ static void circle(uint8_t *f,int cx,int cy,unsigned r,bool fill)
 static void draw_keys(uint8_t *f,const struct indicators *v,
                       const uint8_t map[][2],const uint8_t *keys,unsigned count)
 {
-    /* Each 9x7 cell hosts a 7x7 disc centered at +4/+3. */
-    for (unsigned i=0;i<count;i++)
-        circle(f,(int)map[i][0]+4,(int)map[i][1]+3,3,(v->keys & (1u<<keys[i]))!=0);
+    /* Each 9x7 cell hosts a disc centered at +4/+3; the five function keys
+       (indices 13-17) render as smaller r=2 discs. */
+    for (unsigned i=0;i<count;i++) {
+        unsigned r = keys[i]>=13 ? 2 : 3;
+        circle(f,(int)map[i][0]+4,(int)map[i][1]+3,r,(v->keys & (1u<<keys[i]))!=0);
+    }
 }
 static const uint8_t self[18]={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17};
 static void keys18(uint8_t *f,const struct indicators *v)

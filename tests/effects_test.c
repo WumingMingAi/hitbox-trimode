@@ -91,9 +91,10 @@ static void power_and_frame(struct effects fx)
     assert(l.rgb[0][0]>0 && !l.rgb[0][1] && l.rgb[9][1]);
     static const struct oled_cfg classic={0};
     static const uint8_t blank[1024];
-    static const uint8_t pos[18][2]={{11,33},{11,43},{2,43},{20,43},
-        {38,33},{59,33},{80,33},{101,33},{38,45},{59,45},{80,45},{101,45},
-        {29,55},{41,55},{53,55},{65,55},{77,55},{89,55}};
+    static const uint8_t pos[18][2]={{2,39},
+        {11,33},{20,33},{29,33},{20,45},
+        {46,33},{67,33},{88,33},{109,33},{46,45},{67,45},{88,45},{109,45},
+        {58,55},{72,55},{86,55},{100,55},{114,55}};
     uint8_t idle[1024],frame[1024];v=(struct indicators){0};oled_frame(idle,&v,&classic,blank,pos);
     for (unsigned i=0;i<18;i++) {
         v.keys=K(i);oled_frame(frame,&v,&classic,blank,pos);unsigned set=0;
@@ -101,7 +102,7 @@ static void power_and_frame(struct effects fx)
             assert((idle[j] & frame[j])==idle[j]);
             set+=__builtin_popcount((unsigned)(idle[j]^frame[j]));
         }
-        assert(set==21); /* pressed disc (37 px, rows 7/7/7/5/5/3/3) minus the 16 px ring */
+        assert(set==(i>=13?9:21)); /* r=3 disc 37-16=21; the five r=2 function keys 21-12=9 */
     }
     v.keys=0;v.socd=3;v.direction=1;v.player=4;v.wired=true;
     v.turbo=true;v.macros=63;v.mv=4200;oled_frame(frame,&v,&classic,blank,pos);
