@@ -117,6 +117,11 @@ static void transaction(void)
     q[3]=CMD_FX_STAGE;q[15]=1;config_command(&e,&live,q,r,reject_save);
     q[3]=CMD_COMMIT;config_command(&e,&live,q,r,reject_save);
     assert(r[6]==3 && !memcmp(&live,&old,sizeof(live)));
+    /* The oled marker rides COMMIT; an out-of-range layout is rejected whole. */
+    q[3]=CMD_BEGIN;config_command(&e,&live,q,r,reject_save);
+    q[3]=CMD_COMMIT;q[36]=14;q[37]=4;q[38]=0;q[39]=0;
+    config_command(&e,&live,q,r,reject_save);
+    assert(r[6]==2 && !memcmp(&live,&old,sizeof(live)));
 }
 int main(void)
 {

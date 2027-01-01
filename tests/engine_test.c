@@ -18,6 +18,26 @@ static void config_test(void)
     q[3]=CMD_READ;config_command(&e,&c,q,r,save);assert(!memcmp(r+10,&p,sizeof(p)));
     q[7]=4;config_command(&e,&c,q,r,save);assert(r[6]);
     p.map[0]=ACTION_COUNT;assert(!profile_valid(&p));
+
+    /* Canvas: staged pages land in the draft; COMMIT with the oled marker
+       publishes both. Page 18 carries only the 52-byte remainder. */
+    memset(q,0,sizeof(q));q[0]='H';q[1]='X';q[2]=1;
+    q[3]=CMD_CANVAS_STAGE;q[7]=0;config_command(&e,&c,q,r,save);
+    assert(r[6]==2); /* outside an editing session */
+    q[3]=CMD_BEGIN;config_command(&e,&c,q,r,save);assert(!r[6] && e.editing);
+    q[3]=CMD_CANVAS_STAGE;q[7]=0;memset(q+10,0x5a,54);config_command(&e,&c,q,r,save);
+    assert(!r[6] && !memcmp(e.draft.canvas,q+10,54));
+    q[7]=18;memset(q+10,0xa5,54);config_command(&e,&c,q,r,save);
+    assert(!r[6] && !memcmp(e.draft.canvas+972,q+10,52));
+    q[7]=19;config_command(&e,&c,q,r,save);assert(r[6]==2);
+    q[3]=CMD_CANVAS_READ;q[7]=0;config_command(&e,&c,q,r,save);
+    assert(!r[6] && !memcmp(r+10,c.canvas,54)); /* live canvas untouched before COMMIT */
+    q[3]=CMD_COMMIT;q[8]=c.active;q[9]=c.divider_x10;q[36]=14;q[37]=2;q[38]=0x15;q[39]=1;
+    config_command(&e,&c,q,r,save);
+    assert(!r[6] && !memcmp(c.canvas,e.draft.canvas,OLED_CANVAS_BYTES) &&
+           c.oled.layout==2 && c.oled.flags==0x15 && c.oled.height==1);
+    q[3]=CMD_CANVAS_READ;q[7]=0;config_command(&e,&c,q,r,save);
+    assert(!r[6] && r[10]==0x5a && r[63]==0x5a);
 }
 int main(void)
 {
@@ -46,5 +66,5 @@ int main(void)
     engine_scan(&e,&p,0,2);engine_scan(&e,&p,K(8),3);
     assert(!engine_scan(&e,&p,K(8),12).buttons);
     assert(engine_scan(&e,&p,K(8),13).buttons==0x1000);
-    config_test();puts("SOCD, 18-key engine, debounce, profiles and NVS transaction contract passed");
+    config_test();puts("SOCD, 18-key engine, debounce, profiles, canvas and NVS transaction contract passed");
 }

@@ -3,6 +3,7 @@
 #include <stddef.h>
 _Static_assert(sizeof(struct profile) == 21, "profile wire format");
 _Static_assert(offsetof(struct configuration, fx) == 87, "NVS schema v1");
+_Static_assert(offsetof(struct configuration, canvas) == 418, "NVS schema v5");
 /* HX, version, command, token LE16, result, slot. Profile payload begins at 10. */
 void config_command(struct editor *e, struct configuration *c, const uint8_t *q,
                     uint8_t *r, int (*save)(const struct configuration *))
@@ -24,8 +25,26 @@ void config_command(struct editor *e, struct configuration *c, const uint8_t *q,
         else memcpy(record,q+10,size);
         break;
     }
+    case CMD_CANVAS_READ:
+    case CMD_CANVAS_STAGE: {
+        /* The 1024-byte canvas travels in HID_BYTES-10 byte pages; the last
+           page carries only the remainder (1024 - 18*54 = 52). */
+        enum { CANVAS_PAGES = 19 };
+        unsigned page = q[7];
+        if (page >= CANVAS_PAGES) { r[6]=2; break; }
+        unsigned len = page == CANVAS_PAGES-1 ?
+            OLED_CANVAS_BYTES - (CANVAS_PAGES-1)*(HID_BYTES-10) : HID_BYTES-10;
+        if (q[3]==CMD_CANVAS_READ) {
+            memcpy(r+10, &c->canvas[page*(HID_BYTES-10)], len);
+            break;
+        }
+        if (!e->editing) { r[6]=2; break; }
+        memcpy(&e->draft.canvas[page*(HID_BYTES-10)], q+10, len);
+        break;
+    }
     case CMD_READ:
         r[32]=13; r[33]=c->eager; r[34]=c->locked; r[35]=c->neutral; r[31]=12; /* extended configuration capability */
+        r[36]=13; /* OLED canvas capability (v1.4); r[31] must stay 12 for older pages */
         if (slot>=PROFILE_COUNT) { r[6]=2; break; }
         memcpy(r+10,&c->profiles[slot],sizeof(struct profile));
         break;
@@ -40,6 +59,7 @@ void config_command(struct editor *e, struct configuration *c, const uint8_t *q,
     case CMD_COMMIT:
         if (!e->editing) { r[6]=2; break; }
         if (q[32]==13) { e->draft.eager=q[33]; e->draft.locked=q[34]; e->draft.neutral=q[35]; }
+        if (q[36]==14) { e->draft.oled.layout=q[37]; e->draft.oled.flags=q[38]; e->draft.oled.height=q[39]; }
         e->draft.active=q[8]; e->draft.divider_x10=q[9];
         if (!config_valid(&e->draft)) { r[6]=2; break; }
         if (save(&e->draft)) { r[6]=3; break; }

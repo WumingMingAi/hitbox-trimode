@@ -72,20 +72,20 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 
 - 空中：`GP_CFG_REQ/DATA/ACK/LIVE` 四帧（protocol.h 0x18–0x1B），64B HX 消息 6 块分装，SOF/EOF 由 ctrl 自证；分块/重组共用 `common/airchunk.h`（header-only，host 可测）
 - 本体：`aircfg.c` 在 `uplink_step` 之前用过滤式 receive 回调截获配置帧（radio.c `radio_receive`），重组后走同一个 `config_command()` 事务；块重发 100ms/放弃 2s，GP_LIVE 60ms（配置分块期间暂停）
-- 接收器：`tunnel.c` 单事务状态机——HX op 1–7 经 `match_usb_config_request` 钩子进入（match_usb_service 对 1–7 **延迟回复**，不立即写 last_feature），ACK Payload 发块、`GP_CFG_DATA` 重组后 `match_usb_reply()`；未收到回包块时每 100ms 整轮重发请求（丢块恢复，host 测试见 `tests/tunnel_test.c`），1500ms 超时发布 r[6]=4；`match_usb_live()` 把 GP_LIVE 镜像为 'H','L' 输入报告（EP 0x85，与 'R','S' 交替）
+- 接收器：`tunnel.c` 单事务状态机——HX op 1–9 经 `match_usb_config_request` 钩子进入（match_usb_service 对 1–9 **延迟回复**，不立即写 last_feature），ACK Payload 发块、`GP_CFG_DATA` 重组后 `match_usb_reply()`；未收到回包块时每 100ms 整轮重发请求（丢块恢复，host 测试见 `tests/tunnel_test.c`），1500ms 超时发布 r[6]=4；`match_usb_live()` 把 GP_LIVE 镜像为 'H','L' 输入报告（EP 0x85，与 'R','S' 交替）
 - 网页：`HxLink` 基类共享事务引擎；role 2（接收器）与 role 1 一样打开工作区；`BleLink` 走 Web Bluetooth
 
 ## 5. NVS 布局（本体）
 
 ```
-0xe8000–0xea000  hitbox_nvs     配置（记录 3：struct configuration v4）与配对网络（记录 2）/检查点（记录 4）
+0xe8000–0xea000  hitbox_nvs     配置（记录 3：struct configuration v5）与配对网络（记录 2）/检查点（记录 4）
 0xea000–0xec000  bt_settings    蓝牙绑定（zephyr,settings-partition）
 0xec000 起       原厂保留区（勿动）
 ```
 
 接收器同样在 0xe8000 起有一个 16 KiB 的 `hitbox_nvs`（配对网络记录 2）。**刷固件不清 NVS**——UF2 只写 0x26000 起的应用区。`wipe/` 恢复出厂固件抹掉整个 0xe8000–0xec000（本体两个 8 KiB 分区 + 接收器一个 16 KiB 分区都在此范围内，一个镜像双端通用），随后 GPREGRET=0x57 重启进 UF2 盘符。
 
-配置结构 `struct configuration` 尾部追加 `transport` 字段升级到 **v4**；`store.c` 的迁移梯子：v1（87 字节记录 1）→ v2 → v3 → v4（前缀读 + 补默认值），全部有 host 测试覆盖。新增字段必须追加到结构体**末尾**并保持 `offsetof(fx)==87` 静态断言不变。
+配置结构 `struct configuration` 尾部追加 `transport` 字段升级到 **v4**，追加 `oled`（layout/flags/height）+ `canvas[1024]` 升级到 **v5**（`offsetof(canvas)==418` 静态断言）；`store.c` 的迁移梯子：v1（87 字节记录 1）→ v2 → v3 → v4 → v5（前缀读 + 补默认值），全部有 host 测试覆盖。新增字段必须追加到结构体**末尾**并保持 `offsetof(fx)==87` 静态断言不变——**settings 长在 effects 中间，禁止在 settings 里加字段**（会破坏旧记录字节对齐），配置级新字段一律走尾部追加。
 
 ## 6. 测试
 

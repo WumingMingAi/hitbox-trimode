@@ -7,7 +7,7 @@ void config_defaults(struct configuration *c)
         LEFT, DOWN, RIGHT, UP, X, Y, RB, LB, A, B, RT, LT,
         BACK, START, LS_CLICK, RS_CLICK, GUIDE, AUX
     };
-    *c = (struct configuration){.version=4, .transport=TRANSPORT_ESB};
+    *c = (struct configuration){.version=5, .transport=TRANSPORT_ESB};
     effects_defaults(&c->fx);
     for (unsigned i=0; i<PROFILE_COUNT; ++i) {
         c->profiles[i].debounce = 2;
@@ -25,9 +25,10 @@ bool profile_valid(const struct profile *p)
 bool config_valid(const struct configuration *c)
 {
     if (c->divider_x10 && (c->divider_x10 < 15 || c->divider_x10 > 50)) return false;
-    if (!effects_valid(&c->fx) || c->version != 4 || c->eager>1 || c->locked>1 || c->neutral>1 ||
+    if (!effects_valid(&c->fx) || c->version != 5 || c->eager>1 || c->locked>1 || c->neutral>1 ||
         (c->transport != TRANSPORT_ESB && c->transport != TRANSPORT_BLE) ||
-        c->active >= PROFILE_COUNT) return false;
+        c->active >= PROFILE_COUNT || c->oled.layout > OLED_LAYOUT_MAX ||
+        c->oled.flags > OLED_FLAGS_MAX || c->oled.height > OLED_H32) return false;
     for (unsigned i=0; i<PROFILE_COUNT; ++i)
         if (!profile_valid(&c->profiles[i])) return false;
     return true;

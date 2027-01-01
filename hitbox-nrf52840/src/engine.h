@@ -12,9 +12,18 @@ enum { HAT, LEFT_STICK, RIGHT_STICK };
 /* TRANSPORT_USB is the wired runtime state; the persisted configuration
    stores the wireless preference only (ESB or BLE). */
 enum transport { TRANSPORT_USB = 0, TRANSPORT_ESB = 1, TRANSPORT_BLE = 2 };
+/* OLED custom art: layout preset, element visibility and panel height.
+   flags uses inverted semantics (bit set = hide) so a zero value from an
+   older web page keeps every element visible, matching the v1.3 screen. */
+enum { OLED_LAYOUT_MAX = 3, OLED_FLAG_BAR = 1, OLED_FLAG_MODE = 2, OLED_FLAG_KEYS = 4,
+       OLED_FLAG_SOCD = 8, OLED_FLAG_MACRO = 16, OLED_FLAGS_MAX = 31, OLED_H32 = 1,
+       OLED_CANVAS_BYTES = 1024 };
+struct oled_cfg { uint8_t layout, flags, height; };
 struct profile { uint8_t socd, output, debounce, map[KEY_COUNT]; };
-/* transport is the last field: appended in NVS schema v4 without moving anything. */
-struct configuration { uint8_t version, active, divider_x10; struct profile profiles[PROFILE_COUNT]; struct effects fx; uint8_t eager, locked, neutral, transport; };
+/* transport is the last field: appended in NVS schema v4 without moving anything.
+   oled and canvas follow in v5; both are pure trailing appends so prefix reads
+   migrate v4 records byte-exactly (settings inside fx never moved). */
+struct configuration { uint8_t version, active, divider_x10; struct profile profiles[PROFILE_COUNT]; struct effects fx; uint8_t eager, locked, neutral, transport; struct oled_cfg oled; uint8_t canvas[OLED_CANVAS_BYTES]; };
 struct engine {
     uint32_t raw, stable, changed_ms[KEY_COUNT], logical;
     int8_t priority[2]; /* First direction held on each opposing pair. Zero means a tie. */
