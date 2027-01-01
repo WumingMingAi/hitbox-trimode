@@ -22,7 +22,10 @@ int board_start(void)
 {
     uint32_t masks[2] = {0};
     if (!device_is_ready(ports[0]) || !device_is_ready(ports[1])) return -ENODEV;
-    int rc = gpio_pin_configure(ports[0], 13, GPIO_OUTPUT_LOW);
+    /* P0.13 high keeps the VDD/EXTVCC rail on (ME6217 EN on this module;
+     * official NOLOGO docs: low cuts power to the 3.3V/VCC output pins,
+     * which would kill an OLED powered from VDD). */
+    int rc = gpio_pin_configure(ports[0], 13, GPIO_OUTPUT_HIGH);
     if (rc) return rc;
     for (unsigned i=0; i<KEY_COUNT; ++i) {
         unsigned port=pins[i]/32, pin=pins[i]%32;
