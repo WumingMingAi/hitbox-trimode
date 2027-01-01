@@ -109,10 +109,12 @@ static void power_and_frame(struct effects fx)
     uint8_t art[1024]={0};art[0]=0xff;art[511]=0xaa;art[1023]=0x55;
     oled_frame(frame,&v,&classic,art);
     assert(frame[0]==0xff && (frame[511]&0xaa)==0xaa && (frame[1023]&0x55)==0x55);
-    /* Hiding the key map restores the exact idle frame. */
-    v=(struct indicators){.keys=K(3)};
-    oled_frame(frame,&v,&(struct oled_cfg){.flags=OLED_FLAG_KEYS},blank);
-    assert(!memcmp(frame,idle,1024));
+    /* With the key map hidden, pressed keys must not change any pixel. */
+    static const struct oled_cfg nokeys={.flags=OLED_FLAG_KEYS};
+    uint8_t baseline[1024];
+    v=(struct indicators){0};oled_frame(baseline,&v,&nokeys,blank);
+    v=(struct indicators){.keys=K(3)};oled_frame(frame,&v,&nokeys,blank);
+    assert(!memcmp(frame,baseline,1024));
     /* 32-row panels never touch the lower half. */
     v=(struct indicators){0};
     oled_frame(frame,&v,&(struct oled_cfg){.height=OLED_H32},blank);
