@@ -38,6 +38,8 @@ static void config_test(void)
            c.oled.layout==2 && c.oled.flags==0x15 && c.oled.height==1);
     q[3]=CMD_CANVAS_READ;q[7]=0;config_command(&e,&c,q,r,save);
     assert(!r[6] && r[10]==0x5a && r[63]==0x5a);
+    q[3]=CMD_READ;q[7]=0;config_command(&e,&c,q,r,save);
+    assert(!r[6] && r[36]==13 && r[37]==2 && r[38]==0x15 && r[39]==1);
 }
 int main(void)
 {

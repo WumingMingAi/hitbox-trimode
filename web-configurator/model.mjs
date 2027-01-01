@@ -3,14 +3,17 @@ export const pins = ['P0.06','P0.08','P0.17','P0.20','P0.22','P0.24','P1.00','P0
 export const actions = ['↑','↓','←','→','Start','Back','LS 点击','RS 点击','LB','RB','Guide','AUX','A','B','X','Y','LT','RT','禁用','下一配置','Turbo',...Array.from({length:6},(_,i)=>'宏 '+(i+1))];
 const layout = [2,1,3,0,14,15,9,8,12,13,17,16,5,4,6,7,10,11];
 export function defaults() {
-  return {schema:2,effects:defaultEffects(),active:0,divider:0,profiles:Array.from({length:4},()=>({socd:0,output:0,debounce:2,map:[...layout]}))};
+  return {schema:2,effects:defaultEffects(),active:0,divider:0,profiles:Array.from({length:4},()=>({socd:0,output:0,debounce:2,map:[...layout]})),oled:{layout:0,flags:0,height:0}};
 }
 const inRange = (x,min,max) => Number.isInteger(x) && x>=min && x<=max;
 export function validate(c) {
   return (c?.schema===1 || (c?.schema===2 && validEffects(c.effects) && (!c.rules || (Array.isArray(c.rules) && c.rules.length===3 && c.rules.every(v=>v===0 || v===1))))) && inRange(c.active,0,3) && (c.divider===0 || inRange(c.divider,15,50)) &&
     Array.isArray(c.profiles) && c.profiles.length===4 && c.profiles.every(p =>
       p && inRange(p.socd,0,3) && inRange(p.output,0,2) && inRange(p.debounce,1,10) &&
-      Array.isArray(p.map) && p.map.length===18 && p.map.every(a=>inRange(a,0,c.schema===2?26:19)));
+      Array.isArray(p.map) && p.map.length===18 && p.map.every(a=>inRange(a,0,c.schema===2?26:19))) &&
+    (!c.oled || (inRange(c.oled.layout,0,3) && inRange(c.oled.flags,0,31) && inRange(c.oled.height,0,1))) &&
+    (!c.canvas || (Array.isArray(c.canvas) && c.canvas.length===1024 &&
+      c.canvas.every(v=>Number.isInteger(v) && v>=0 && v<=255)));
 }
 function featureBytes(view) {
   let data=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
@@ -25,12 +28,13 @@ export class HxLink {
   constructor() { this.token=crypto.getRandomValues(new Uint16Array(1))[0]; }
   async send(q) { throw new Error('传输未实现'); }
   async receive() { throw new Error('传输未实现'); }
-  async command(op,slot=0,profile=null,active=0,divider=0,network=null,record=null,rules=null) {
+  async command(op,slot=0,profile=null,active=0,divider=0,network=null,record=null,rules=null,oled=null) {
     const q=new Uint8Array(64), token=++this.token & 65535;
     q.set([72,88,1,op,token & 255,token >> 8,0,slot,active,divider]);
     if (network) q.set(network,8);
     if (record) q.set(record,10);
     if (rules) q.set([13,...rules],32);
+    if (oled) q.set([14,oled.layout,oled.flags,oled.height],36);
     if (profile) q.set([profile.socd,profile.output,profile.debounce,...profile.map],10);
     await this.send(q);
     const until=performance.now()+2500;
@@ -49,7 +53,9 @@ export class HxLink {
     const c=defaults();
     for (let i=0;i<4;i++) {
       const r=await this.command(1,i);
-      if (!i) {this.extended=r[31]===12; this.rules=r[32]===13; if(this.rules)c.rules=[...r.slice(33,36)];}
+      if (!i) {this.extended=r[31]===12; this.rules=r[32]===13; this.canvas=r[36]===13;
+        if(this.rules)c.rules=[...r.slice(33,36)];
+        if(this.canvas)c.oled={layout:r[37],flags:r[38],height:r[39]};}
       c.active=r[8]; c.divider=r[9];
       c.profiles[i]={socd:r[10],output:r[11],debounce:r[12],map:Array.from(r.slice(13,31))};
     }
@@ -59,17 +65,31 @@ export class HxLink {
     if (!validate(c)) throw new Error('设备配置格式异常');
     return c;
   }
-  async save(c) {
+  /* The 1024-byte canvas travels as 19 pages (HID_BYTES-10 bytes each, the
+     last page carries only 52) through the same slot byte as the FX records. */
+  async readCanvas() {
+    if (!this.canvas) throw new Error('OLED 图案需要 v1.4 固件');
+    const bytes=[];
+    for (let p=0;p<19;p++) {
+      const r=await this.command(8,p);
+      bytes.push(...r.slice(10,10+(p===18?52:54)));
+    }
+    return bytes; /* plain Array(1024) of packed bytes */
+  }
+  async save(c,canvasChanged=false) {
     if (!validate(c)) throw new Error('配置内容无效');
     if (this.extended===undefined) await this.read();
     if (c.schema===2 && !this.extended) throw new Error('此配置需要 v1.2 固件');
     if (c.rules && !this.rules) throw new Error('赛事配置需要 v1.3 固件');
+    if (canvasChanged && c.canvas && !this.canvas) throw new Error('OLED 图案需要 v1.4 固件');
     await this.command(2);
     try {
       for (let i=0;i<4;i++) await this.command(3,i,c.profiles[i]);
       if (c.schema===2) for (let i=0;i<=6;i++)
         await this.command(7,i,null,0,0,null,encodeRecord(c.effects,i));
-      await this.command(4,0,null,c.active,c.divider,null,null,c.rules);
+      if (canvasChanged && c.canvas) for (let p=0;p<19;p++)
+        await this.command(9,p,null,0,0,null,c.canvas.slice(p*54,p*54+54));
+      await this.command(4,0,null,c.active,c.divider,null,null,c.rules,c.oled);
     } catch(err) { try { await this.command(5); } catch {} throw err; }
     const saved=await this.read();
     if (JSON.stringify(c.profiles.map(p=>[p.socd,p.output,p.debounce,...p.map]))!==
@@ -78,6 +98,13 @@ export class HxLink {
     if (c.schema===2 && Array.from({length:7},(_,i)=>i).some(i=>
         encodeRecord(c.effects,i).join()!==encodeRecord(saved.effects,i).join()))
       throw new Error('外设或宏写后回读不一致');
+    if (c.oled && String([saved.oled.layout,saved.oled.flags,saved.oled.height])!==
+        String([c.oled.layout,c.oled.flags,c.oled.height])) throw new Error('OLED 布局写后回读不一致');
+    if (canvasChanged && c.canvas) {
+      const back=await this.readCanvas();
+      if (c.canvas.join()!==back.join()) throw new Error('OLED 图案写后回读不一致');
+    }
+    if (c.canvas) saved.canvas=c.canvas;
     return saved;
   }
 }

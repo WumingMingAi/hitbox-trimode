@@ -3,18 +3,24 @@ import {defaults,validate,Link,liveReport} from '../web-configurator/model.mjs';
 const initial=defaults();assert(validate(initial));
 const invalid=structuredClone(initial);invalid.profiles[2].map[16]=99;assert(!validate(invalid));
 const {encodeRecord,decodeRecord,estimatedCurrent}=await import('../web-configurator/effects.mjs');
-let extended=true;
+let extended=true, canvasCap=true;
 let stored=defaults(),draft=null,reply;
 const fake={
   async sendFeatureReport(id,q) {
     assert.equal(id,0);assert.equal(q.length,64);reply=new Uint8Array(q);
     const slot=q[7];
-    if(q[3]===1) {reply[31]=extended?12:0;const p=stored.profiles[slot];reply.set([p.socd,p.output,p.debounce,...p.map],10);}
+    if(q[3]===1) {reply[31]=extended?12:0;
+      if(extended&&canvasCap){reply[36]=13;reply.set([stored.oled.layout,stored.oled.flags,stored.oled.height],37);}
+      const p=stored.profiles[slot];reply.set([p.socd,p.output,p.debounce,...p.map],10);}
     if(q[3]===2) draft=structuredClone(stored);
     if(q[3]===3) draft.profiles[slot]={socd:q[10],output:q[11],debounce:q[12],map:[...q.slice(13,31)]};
     if(q[3]===6) reply.set(encodeRecord(stored.effects,slot),10);
     if(q[3]===7) decodeRecord(draft.effects,slot,q.subarray(10));
-    if(q[3]===4) {draft.active=q[8];draft.divider=q[9];stored=draft;}
+    if(q[3]===8) {const c=stored.canvas||new Array(1024).fill(0);reply.set(c.slice(slot*54,slot*54+54),10);}
+    if(q[3]===9) {const len=slot===18?52:54;if(!draft.canvas)draft.canvas=new Array(1024).fill(0);
+      draft.canvas.splice(slot*54,len,...q.slice(10,10+len));}
+    if(q[3]===4) {draft.active=q[8];draft.divider=q[9];
+      if(q[36]===14)draft.oled={layout:q[37],flags:q[38],height:q[39]};stored=draft;}
     reply[8]=stored.active;reply[9]=stored.divider;
   },
   async receiveFeatureReport(){return new DataView(reply.buffer);}
@@ -31,6 +37,19 @@ stored=defaults();extended=false;
 const legacy=await link.read();assert.equal(legacy.schema,1);assert(!legacy.effects);
 assert.deepEqual(await link.save(legacy),legacy);
 await assert.rejects(link.save(initial));extended=true;
+// OLED canvas: paged round-trip, capability gating and the commit marker.
+canvasCap=true;stored=defaults();
+const art=defaults();art.canvas=Array(1024).fill(0);
+art.canvas[0]=0xff;art.canvas[511]=0xaa;art.canvas[1023]=0x55;
+art.oled={layout:2,flags:0x15,height:1};
+assert.deepEqual(await link.save(art,true),art);
+assert.deepEqual(await link.readCanvas(),art.canvas);
+assert.deepEqual(await link.save(art),art); /* unchanged canvas skips op 9 */
+canvasCap=false;stored=defaults();
+const oldLink=new Link(fake);
+await assert.rejects(oldLink.readCanvas(),/v1\.4/);
+await assert.rejects(oldLink.save(art,true),/v1\.4/);
+canvasCap=true;
 const live=new Uint8Array(64);live.set([72,76,1,2]);live[8]=8;live[34]=3;
 assert.equal(liveReport(new DataView(live.buffer)).pressed,8);
 console.log('WebHID schema, transactions, round-trip and live report passed');
@@ -52,7 +71,7 @@ const rx={
   async sendFeatureReport(id,q) {
     await fake.sendFeatureReport(id,q);
     if(q[3]===32){reply[7]=2;reply[63]=13;reply.set([0xb7,0x46,0x32,0xda],8);reply[12]=40;reply[13]=2;}
-    if(q[3]>=1 && q[3]<=7 && tunnelFail) reply[6]=4;
+    if(q[3]>=1 && q[3]<=9 && tunnelFail) reply[6]=4;
   },
   async receiveFeatureReport(){return new DataView(reply.buffer);}
 };

@@ -30,6 +30,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
         const fx = Array.from({length:7}, (_,i) => encodeRecord(cfg.effects,i));
         class Board extends EventTarget {
             rules=[0,0,0];net=[183,70,50,218,40,1];
+            oled=[0,0,0];canvas=Array(1024).fill(0);
             productId=3;
             role=1;tunnelFail=false;
             async open(){ this.opened=true; }
@@ -46,17 +47,20 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
                 const op=q[3], n=q[7];
                 this.r=new Uint8Array(64); this.r.set(q.slice(0,8));
                 if (op===32) { this.r.set([this.role,...this.net],7);this.r[63]=13; return; }
-                if (op===1) {this.r.set(rows[n],10);this.r[31]=12;this.r.set([13,...this.rules],32);}
+                if (op===1) {this.r.set(rows[n],10);this.r[31]=12;this.r.set([13,...this.rules],32);this.r[36]=13;this.r.set(this.oled,37);}
                 if (op===2) this.draft=[structuredClone(rows),structuredClone(fx)];
                 if (op===3) this.draft[0][n]=[...q.slice(10,31)];
                 if (op===6) this.r.set(fx[n],10);
                 if (op===7) this.draft[1][n]=[...q.slice(10,n?61:28)];
+                if (op===8) this.r.set(this.canvas.slice(n*54,n*54+54),10);
+                if (op===9) {const len=n===18?52:54;this.canvas.splice(n*54,len,...q.slice(10,10+len));}
                 if(op===33)this.net=[...q.slice(8,14)];
                 if(op===35){this.r.set([66,2+n*40,n?39:40],8);this.r.fill(90,11,11+(n?39:40));}
                 if(op===36)this.r[8]=q[8]?1:2;
                 if(op===37 && String.fromCharCode(...q.slice(8,16))!=="UF2!5284")this.r[6]=2;
-                if (op===4) {this.rules=[...q.slice(33,36)]; rows.splice(0,4,...this.draft[0]);fx.splice(0,7,...this.draft[1]); }
-                if (this.tunnelFail && op>=1 && op<=7) this.r[6]=4;
+                if (op===4) {this.rules=[...q.slice(33,36)];if(q[36]===14)this.oled=[q[37],q[38],q[39]];
+                    rows.splice(0,4,...this.draft[0]);fx.splice(0,7,...this.draft[1]); }
+                if (this.tunnelFail && op>=1 && op<=9) this.r[6]=4;
             }
             async receiveFeatureReport(){ return new DataView(this.r.buffer); }
         }
