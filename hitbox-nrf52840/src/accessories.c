@@ -114,7 +114,8 @@ static void draw(const struct request *r,uint32_t now)
                                   i2c_write(bus,pump,sizeof(pump),address))) goto failed;
     }
     oled_frame(screen,&r->view,&r->oled,r->canvas);
-    for (unsigned page=0;page<oled_height/8;page++) {
+    /* oled_height encodes 0=64 rows, 1=32 rows: 8 or 4 pages. */
+    for (unsigned page=0;page<(oled_height?4:8);page++) {
         if (!screen_wanted(r)) { oled_ready=false; return; } /* service a pending power or pin-mode change */
         uint8_t *src=screen+page*128,*old=sent+page*128;
         if (oled_ready && !memcmp(src,old,128)) continue;
