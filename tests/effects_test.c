@@ -89,9 +89,11 @@ static void power_and_frame(struct effects fx)
     lights_plan(s,&v,1000,30000,false,&l);assert(l.rgb_lit);
     s->rgb_mode=RGB_RAINBOW;lights_plan(s,&v,0,30000,false,&l);
     assert(l.rgb[0][0]>0 && !l.rgb[0][1] && l.rgb[9][1]);
-    uint8_t idle[1024],frame[1024];v=(struct indicators){0};oled_frame(idle,&v);
+    static const struct oled_cfg classic={0};
+    static const uint8_t blank[1024];
+    uint8_t idle[1024],frame[1024];v=(struct indicators){0};oled_frame(idle,&v,&classic,blank);
     for (unsigned i=0;i<18;i++) {
-        v.keys=K(i);oled_frame(frame,&v);unsigned set=0;
+        v.keys=K(i);oled_frame(frame,&v,&classic,blank);unsigned set=0;
         for (unsigned j=0;j<1024;j++) {
             assert((idle[j] & frame[j])==idle[j]);
             set+=__builtin_popcount((unsigned)(idle[j]^frame[j]));
@@ -99,9 +101,31 @@ static void power_and_frame(struct effects fx)
         assert(set==35); /* each held key fills its own 7x5 interior */
     }
     v.keys=0;v.socd=3;v.direction=1;v.player=4;v.wired=true;
-    v.turbo=true;v.macros=63;v.mv=4200;oled_frame(frame,&v);
+    v.turbo=true;v.macros=63;v.mv=4200;oled_frame(frame,&v,&classic,blank);
     assert(!memcmp(frame,idle,6*128));
     assert(memcmp(frame+6*128,idle+6*128,128) && memcmp(frame+7*128,idle+7*128,128));
+
+    /* Custom art ORs underneath every element. */
+    uint8_t art[1024]={0};art[0]=0xff;art[511]=0xaa;art[1023]=0x55;
+    oled_frame(frame,&v,&classic,art);
+    assert(frame[0]==0xff && (frame[511]&0xaa)==0xaa && (frame[1023]&0x55)==0x55);
+    /* Hiding the key map restores the exact idle frame. */
+    v=(struct indicators){.keys=K(3)};
+    oled_frame(frame,&v,&(struct oled_cfg){.flags=OLED_FLAG_KEYS},blank);
+    assert(!memcmp(frame,idle,1024));
+    /* 32-row panels never touch the lower half. */
+    v=(struct indicators){0};
+    oled_frame(frame,&v,&(struct oled_cfg){.height=OLED_H32},blank);
+    assert(!memcmp(frame+512,blank+512,512));
+    /* Layout 3 is the user's art, byte for byte. */
+    oled_frame(frame,&v,&(struct oled_cfg){.layout=3},art);
+    assert(!memcmp(frame,art,1024));
+    /* The minimal layout shows the battery bar; its flag hides it again. */
+    v=(struct indicators){.mv=3900};
+    oled_frame(frame,&v,&(struct oled_cfg){.layout=1},blank);
+    assert(frame[6*128]&0x02 && frame[7*128]&0x02);
+    oled_frame(frame,&v,&(struct oled_cfg){.layout=1,.flags=OLED_FLAG_BAR},blank);
+    assert(!(frame[6*128]&0x02) && !(frame[7*128]&0x02));
 }
 static int reject_save(const struct configuration *cfg) { (void)cfg;return -1; }
 static void transaction(void)

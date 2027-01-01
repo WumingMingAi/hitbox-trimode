@@ -15,4 +15,7 @@ struct lighting {
 unsigned player_number(bool online,int lamp,unsigned slot);
 void lights_plan(const struct settings *s,const struct indicators *v,uint32_t now,
                  uint32_t idle_ms,bool sleep,struct lighting *out);
-void oled_frame(uint8_t frame[1024],const struct indicators *v);
+/* Renders the OLED framebuffer: the user's custom art first, then the live
+   elements per the layout preset, visibility flags and panel height. */
+void oled_frame(uint8_t frame[1024],const struct indicators *v,const struct oled_cfg *o,
+                const uint8_t canvas[1024]);

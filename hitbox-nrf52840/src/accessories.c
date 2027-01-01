@@ -21,6 +21,8 @@ static uint16_t waveform[RGB_COUNT*24+RESET_PERIODS] __aligned(4);
 struct request {
     struct settings settings;
     struct indicators view;
+    struct oled_cfg oled;
+    const uint8_t *canvas;
     bool blank,sleep;
 };
 static struct request latest;
@@ -37,10 +39,12 @@ bool accessory_delivered(uint64_t session,uint16_t generation)
 }
 K_SEM_DEFINE(pending,0,1);
 
-void accessory_update(const struct settings *s,const struct indicators *v,uint32_t now,
-                      uint32_t idle,bool sleep)
+void accessory_update(const struct settings *s,const struct indicators *v,
+                      const struct oled_cfg *o,const uint8_t canvas[1024],
+                      uint32_t now,uint32_t idle,bool sleep)
 {
-    struct request next={.settings=*s,.view=*v,.blank=idle>=s->idle_sec*1000u,.sleep=sleep};
+    struct request next={.settings=*s,.view=*v,.oled=*o,.canvas=canvas,
+        .blank=idle>=s->idle_sec*1000u,.sleep=sleep};
     if (s->accessory==ACCESS_OFF && s->rgb_mode==RGB_OFF) {
         /* A powered-down board has no display telemetry to deliver. */
         next=(struct request){.sleep=true};
@@ -82,6 +86,7 @@ static bool screen_wanted(const struct request *r)
 }
 static void draw(const struct request *r,uint32_t now)
 {
+    static uint8_t oled_height;
     if (controller!=r->settings.accessory || address!=r->settings.oled_address) end_display(true);
     controller=r->settings.accessory;
     address=r->settings.oled_address;
@@ -91,17 +96,25 @@ static void draw(const struct request *r,uint32_t now)
         if (!device_is_ready(bus) || pm_device_runtime_get(bus)<0) return;
         using_bus=true;
     }
+    if (oled_height!=r->oled.height) {
+        /* Panel geometry changed: re-run the init sequence, which also
+           re-sends every page (oled_ready drops below). */
+        end_display(true);
+        oled_height=r->oled.height;
+        if (!using_bus) return;
+    }
     if (!oled_ready) {
-        uint8_t init[]={0,0xae,0xd5,0x80,0xa8,63,0xd3,0,0x40,
+        uint8_t init[]={0,0xae,0xd5,0x80,0xa8,0x3f,0xd3,0,0x40,
             0xa1,0xc8,0xda,0x12,0x81,0x7f,0xd9,0xf1,0xdb,0x40,0xa4,0xa6};
+        init[5]=(uint8_t)(oled_height?31:63); /* multiplex ratio: 32 or 64 rows */
         uint8_t pump[]={0,0x8d,0x14,0x20,2}; /* SSD1306 charge pump and page mode */
         uint8_t sh_pump[]={0,0xad,0x8b};       /* SH1106 DC-DC enable */
         if (i2c_write(bus,init,sizeof(init),address) ||
             (controller==SH1106 ? i2c_write(bus,sh_pump,sizeof(sh_pump),address) :
                                   i2c_write(bus,pump,sizeof(pump),address))) goto failed;
     }
-    oled_frame(screen,&r->view);
-    for (unsigned page=0;page<8;page++) {
+    oled_frame(screen,&r->view,&r->oled,r->canvas);
+    for (unsigned page=0;page<oled_height/8;page++) {
         if (!screen_wanted(r)) { oled_ready=false; return; } /* service a pending power or pin-mode change */
         uint8_t *src=screen+page*128,*old=sent+page*128;
         if (oled_ready && !memcmp(src,old,128)) continue;
