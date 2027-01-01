@@ -212,6 +212,7 @@ $('save').onclick=()=>work(async()=>{
   setStatus('已写入设备，并回读核对配置。');
 });
 $('save-fx').onclick=()=>$('save').click();
+$('oled-save-pos').onclick=()=>$('save').click();
 const dirty=()=>{render();setStatus('当前编辑尚未保存到设备。');};
 $('mapping').onchange=e=>{config.profiles[tab].map[key]=Number(e.target.value);dirty();};
 for (const name of ['socd','output']) $(name).onchange=e=>{config.profiles[tab][name]=e.target.selectedIndex;dirty();};

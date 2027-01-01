@@ -1,12 +1,12 @@
 import {defaultEffects,validEffects,encodeRecord,decodeRecord} from './effects.mjs';
-import {defaultKeyPos, defaultKeyR} from './oled.mjs';
+import {defaultKeyPos, defaultKeyR, defaultOPos} from './oled.mjs';
 export const pins = ['P0.06','P0.08','P0.17','P0.20','P0.22','P0.24','P1.00','P0.11','P1.04','P1.06','P0.09','P0.10','P1.11','P1.13','P1.15','P0.02','P0.29','P0.31'];
 export const actions = ['↑','↓','←','→','Start','Back','LS 点击','RS 点击','LB','RB','Guide','AUX','A','B','X','Y','LT','RT','禁用','下一配置','Turbo',...Array.from({length:6},(_,i)=>'宏 '+(i+1))];
 /* Classic HitBox default: LS beside the directions (up below the L/D/R row),
    the 4x2 action cluster, then START/BACK/HOME/RS/FN at the top right. */
 const layout = [6,2,1,3,0,14,15,9,8,12,13,17,16,4,5,10,7,11];
 export function defaults() {
-  return {schema:2,effects:defaultEffects(),active:0,divider:0,profiles:Array.from({length:4},()=>({socd:0,output:0,debounce:2,map:[...layout]})),oled:{layout:0,flags:0,height:0},keyPos:defaultKeyPos.map(p=>[...p]),keyR:[...defaultKeyR]};
+  return {schema:2,effects:defaultEffects(),active:0,divider:0,profiles:Array.from({length:4},()=>({socd:0,output:0,debounce:2,map:[...layout]})),oled:{layout:0,flags:0,height:0},keyPos:defaultKeyPos.map(p=>[...p]),keyR:[...defaultKeyR],oledPos:[...defaultOPos]};
 }
 const inRange = (x,min,max) => Number.isInteger(x) && x>=min && x<=max;
 export function validate(c) {
@@ -19,6 +19,9 @@ export function validate(c) {
       c.keyPos.every(p=>Array.isArray(p) && p.length===2 && inRange(p[0],0,127) && inRange(p[1],0,63)))) &&
     (!c.keyR || (Array.isArray(c.keyR) && c.keyR.length===18 &&
       c.keyR.every(r=>inRange(r,1,3)))) &&
+    (!c.oledPos || (Array.isArray(c.oledPos) && c.oledPos.length===10 &&
+      c.oledPos.slice(0,6).every(v=>inRange(v,0,127)) && inRange(c.oledPos[6],0,127) &&
+      inRange(c.oledPos[7],0,58) && inRange(c.oledPos[8],0,127) && inRange(c.oledPos[9],0,55))) &&
     (!c.canvas || (Array.isArray(c.canvas) && c.canvas.length===1024 &&
       c.canvas.every(v=>Number.isInteger(v) && v>=0 && v<=255)));
 }
@@ -73,6 +76,8 @@ export class HxLink {
       const p=await this.command(10,0);
       c.keyPos=Array.from({length:18},(_,i)=>[p[10+2*i],p[11+2*i]]);
       c.keyR=Array.from(p.slice(46,64));
+      const o=await this.command(12,0);
+      c.oledPos=Array.from(o.slice(10,20));
     }
     if (!validate(c)) throw new Error('设备配置格式异常');
     return c;
@@ -103,6 +108,8 @@ export class HxLink {
         await this.command(9,p,null,0,0,null,c.canvas.slice(p*54,p*54+54));
       if (c.keyPos && this.canvas)
         await this.command(11,0,null,0,0,null,[...c.keyPos.flat(),...c.keyR]); /* 18 x {x,y,r} */
+      if (c.oledPos && this.canvas)
+        await this.command(13,0,null,0,0,null,c.oledPos); /* 10 element positions */
       await this.command(4,0,null,c.active,c.divider,null,null,c.rules,c.oled);
     } catch(err) { try { await this.command(5); } catch {} throw err; }
     const saved=await this.read();
@@ -117,6 +124,8 @@ export class HxLink {
     if (c.keyPos && this.canvas && (JSON.stringify(c.keyPos)!==JSON.stringify(saved.keyPos) ||
         String(c.keyR)!==String(saved.keyR)))
       throw new Error('按键位置写后回读不一致');
+    if (c.oledPos && this.canvas && String(c.oledPos)!==String(saved.oledPos))
+      throw new Error('OLED 部件位置写后回读不一致');
     if (canvasChanged && c.canvas) {
       const back=await this.readCanvas();
       if (c.canvas.join()!==back.join()) throw new Error('OLED 图案写后回读不一致');

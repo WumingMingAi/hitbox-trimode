@@ -33,6 +33,9 @@ export const defaultKeyPos = [[2, 39],
              [58, 55], [72, 55], [86, 55], [100, 55], [114, 55]];
 /* Per-key disc radii; the five function keys start smaller. */
 export const defaultKeyR = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2];
+/* Draggable element positions for the default layout (64-row view):
+   [modeX, socdX, dirX, profX, playerX, lockX, macroX, macroY, barX, barY]. */
+export const defaultOPos = [0, 16, 44, 52, 64, 76, 0, 9, 0, 20];
 function drawStrip(f, v, keyR) {
     for (let i = 0; i < 18; i++)
         circle(f, i * 7 + 3, 28, keyR[i], !!(v.keys & (1 << i)));
@@ -88,9 +91,10 @@ const dir = ['DPAD', 'LS', 'RS'];
    oled: {layout,flags,height} — flags bits hide: 1 bar, 2 mode, 4 keys, 8 socd, 16 macro.
    canvas: Array(1024) of packed bytes.
    keyPos: 18 x [x,y] grid positions, defaults to defaultKeyPos.
-   keyR: 18 disc radii (1-3), defaults to defaultKeyR. */
+   keyR: 18 disc radii (1-3), defaults to defaultKeyR.
+   opos: 10 element positions, defaults to defaultOPos. */
 export function renderFrame(out, view, oled, canvas, keyPos = defaultKeyPos,
-                            keyR = defaultKeyR) {
+                            keyR = defaultKeyR, opos = defaultOPos) {
     out.fill(0);
     for (let i = 0; i < 1024; i++) out[i] |= canvas[i];
     if (oled.layout === 3) return; /* pure custom art */
@@ -121,13 +125,13 @@ export function renderFrame(out, view, oled, canvas, keyPos = defaultKeyPos,
         }
         return;
     }
-    if (!(oled.flags & 2)) label(out, 0, 0, view.wired ? 'USB' : view.transport === 2 ? 'BT' : '2G');
-    if (!(oled.flags & 8)) label(out, 16, 0, 'SOCD-' + 'NULF'[view.socd]);
-    label(out, 44, 0, 'DLR'[view.direction]);
-    label(out, 52, 0, String(view.active + 1).padStart(2, '0'));
-    label(out, 64, 0, 'P' + (view.player ? String(view.player) : '-'));
-    if (view.locked) label(out, 76, 0, 'LOCK');
-    else if (view.turbo) label(out, 76, 0, 'TURBO');
+    if (!(oled.flags & 2)) label(out, opos[0], 0, view.wired ? 'USB' : view.transport === 2 ? 'BT' : '2G');
+    if (!(oled.flags & 8)) label(out, opos[1], 0, 'SOCD-' + 'NULF'[view.socd]);
+    label(out, opos[2], 0, 'DLR'[view.direction]);
+    label(out, opos[3], 0, String(view.active + 1).padStart(2, '0'));
+    label(out, opos[4], 0, 'P' + (view.player ? String(view.player) : '-'));
+    if (view.locked) label(out, opos[5], 0, 'LOCK');
+    else if (view.turbo) label(out, opos[5], 0, 'TURBO');
     if (h32) {
         if (!(oled.flags & 1)) bar(out, 0, 9, view.mv);
         if (!(oled.flags & 16) && view.macros) {
@@ -139,10 +143,10 @@ export function renderFrame(out, view, oled, canvas, keyPos = defaultKeyPos,
         return;
     }
     if (!(oled.flags & 16) && view.macros) {
-        label(out, 0, 9, 'MACRO');
+        label(out, opos[6], opos[7], 'MACRO');
         for (let i = 0; i < 6; i++) if (view.macros & (1 << i))
-            label(out, 36 + 5 * i, 9, String(i + 1));
+            label(out, opos[6] + 36 + 5 * i, opos[7], String(i + 1));
     }
-    if (!(oled.flags & 1)) bar(out, 0, 20, view.mv);
+    if (!(oled.flags & 1)) bar(out, opos[8], opos[9], view.mv);
     if (!(oled.flags & 4)) drawKeys(out, view, keyPos, key18, keyR);
 }
