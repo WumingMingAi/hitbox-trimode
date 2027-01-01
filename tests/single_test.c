@@ -24,6 +24,10 @@ static void pair(bool console)
     struct configuration cfg;config_defaults(&cfg);
     struct playback fx={0};
     cfg.fx.settings.hz=25; cfg.fx.settings.allow[1]=1u<<(X-8);
+    /* Pin the indices this key sequence relies on; the shipped default map
+       follows the physical HitBox layout, not this test's arrangement. */
+    cfg.profiles[0].map[2]=RIGHT; cfg.profiles[0].map[4]=X; cfg.profiles[0].map[5]=Y;
+    cfg.profiles[0].map[8]=A; cfg.profiles[0].map[9]=B;
     cfg.profiles[0].map[17]=MACRO_1;
     cfg.fx.macros[0]=(struct macro){.count=2,.steps={
         {{1u<<LEFT,1u<<(A-8),0},{5},{2}},{{0,1u<<(B-8),0},{3},{0}}}};
