@@ -3,7 +3,7 @@
    framebuffer), drags the key discs to custom grid positions and previews the
    exact firmware rendering via oled.mjs, which CI parity-tests against
    tests/oled_golden.c. */
-import {renderFrame, defaultKeyPos} from './oled.mjs';
+import {renderFrame, defaultKeyPos, defaultKeyR} from './oled.mjs';
 import {actions} from './model.mjs';
 
 const by = id => document.getElementById(id);
@@ -73,10 +73,15 @@ export function oledEditor(getConfig, mark, link) {
         if (!c.keyPos) c.keyPos = defaultKeyPos.map(p => [...p]);
         return c.keyPos;
     };
+    const keyR = () => {
+        const c = getConfig();
+        if (!c.keyR) c.keyR = [...defaultKeyR];
+        return c.keyR;
+    };
     function redraw() {
         renderFrame(frame, lastView || {keys: 0, mv: 0, active: 0, player: 0, socd: 0, direction: 0,
             macros: 0, transport: 0, wired: false, turbo: false, locked: false},
-            getConfig().oled, ensure(), keyPos());
+            getConfig().oled, ensure(), keyPos(), keyR());
         for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
             const on = (frame[(y >> 3) * 128 + x] >> (y & 7)) & 1, o = (y * 128 + x) * 4;
             image.data[o] = on ? ON[0] : OFF[0];

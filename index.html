@@ -8,7 +8,8 @@
 <button id="connect" class="primary">连接设备</button><button id="connect-ble">蓝牙配置连接</button></div>
 <div class="workspace"><section class="panel surface"><div class="panelhead"><h2>Hitbox 面板</h2><span id="teststate">实时测试未连接</span></div>
 <div class="pad-scroll"><div id="pad" aria-label="18 键布局"></div></div>
-<div class="selection"><label for="mapping" id="keyname"></label><select id="mapping"></select></div>
+<div class="selection"><label for="mapping" id="keyname"></label><select id="mapping"></select>
+<label for="keysize">按键大小 <output id="sizeval"></output></label><input type="range" id="keysize" min="1" max="3" step="1"></div>
 <div class="readout"><div><small>设备配置</small><strong id="liveprofile">—</strong></div><div><small>电池估算</small><strong id="battery">—</strong></div><div><small>电压来源</small><strong id="source">—</strong></div></div>
 </section><section class="panel settings"><h2>配置档</h2>
 <nav id="profiles" aria-label="选择编辑的配置档"></nav>
