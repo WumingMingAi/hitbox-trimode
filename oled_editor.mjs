@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: MIT */
 /* OLED pixel editor: draws custom art into config.canvas (the packed 1024-byte
-   framebuffer) and previews the exact firmware rendering via oled.mjs, which
-   CI parity-tests against tests/oled_golden.c. */
-import {renderFrame} from './oled.mjs';
+   framebuffer), drags the key discs to custom grid positions and previews the
+   exact firmware rendering via oled.mjs, which CI parity-tests against
+   tests/oled_golden.c. */
+import {renderFrame, defaultKeyPos} from './oled.mjs';
+import {actions} from './model.mjs';
 
 const by = id => document.getElementById(id);
 /* Element checkboxes: bit set = hidden (inverted on purpose — a zero flags
@@ -18,6 +20,7 @@ export function oledEditor(getConfig, mark, link) {
     const frame = new Uint8Array(1024);
     let tool = 'pen', dragging = false, anchor = null, last = null, snapshot = null;
     let dirty = false, lastView = null;
+    let dragKey = null, selected = -1;
 
     const ensure = () => {
         const c = getConfig();
@@ -65,10 +68,15 @@ export function oledEditor(getConfig, mark, link) {
         else if (t === 'fill') fill(x1, y1, on);
         else stroke(x0, y0, x1, y1, on);
     }
+    const keyPos = () => {
+        const c = getConfig();
+        if (!c.keyPos) c.keyPos = defaultKeyPos.map(p => [...p]);
+        return c.keyPos;
+    };
     function redraw() {
         renderFrame(frame, lastView || {keys: 0, mv: 0, active: 0, player: 0, socd: 0, direction: 0,
             macros: 0, transport: 0, wired: false, turbo: false, locked: false},
-            getConfig().oled, ensure());
+            getConfig().oled, ensure(), keyPos());
         for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
             const on = (frame[(y >> 3) * 128 + x] >> (y & 7)) & 1, o = (y * 128 + x) * 4;
             image.data[o] = on ? ON[0] : OFF[0];
@@ -91,6 +99,7 @@ export function oledEditor(getConfig, mark, link) {
         by('oled-tool-hint').textContent = TOOL_HINTS[tool] || '';
         for (const t of ['pen', 'eraser', 'line', 'rect', 'fill'])
             by('oled-' + t).setAttribute('aria-pressed', String(t === tool));
+        syncKeyMap();
         redraw();
     }
     const pos = e => {
@@ -98,9 +107,28 @@ export function oledEditor(getConfig, mark, link) {
         return [Math.max(0, Math.min(127, Math.floor((e.clientX - r.left) / r.width * 128))),
                 Math.max(0, Math.min(63, Math.floor((e.clientY - r.top) / r.height * 64)))];
     };
+    /* Grab a key disc to drag it (GP2040 layout, 64 rows, keys visible). */
+    function keyAt(x, y) {
+        const o = getConfig().oled;
+        if (o.layout !== 0 || o.height === 1 || (o.flags & 4)) return -1;
+        for (let i = 0; i < 18; i++) {
+            const p = keyPos()[i];
+            if (Math.abs(x - (p[0] + 4)) <= 6 && Math.abs(y - (p[1] + 3)) <= 6) return i;
+        }
+        return -1;
+    }
     canvas.addEventListener('pointerdown', e => {
         if (e.button === 2) { tool = 'eraser'; }
         const [x, y] = pos(e);
+        const key = keyAt(x, y);
+        if (key >= 0) {
+            dragKey = key; selected = key;
+            dragging = false; snapshot = null;
+            syncKeyMap();
+            canvas.setPointerCapture(e.pointerId);
+            return;
+        }
+        selected = -1; syncKeyMap();
         dragging = true; anchor = [x, y]; last = [x, y];
         snapshot = ensure().slice();
         apply(tool, x, y, x, y);
@@ -108,8 +136,14 @@ export function oledEditor(getConfig, mark, link) {
         sync();
     });
     canvas.addEventListener('pointermove', e => {
-        if (!dragging) return;
         const [x, y] = pos(e);
+        if (dragKey !== null) {
+            keyPos()[dragKey] = [Math.max(0, Math.min(127, x - 4)),
+                                Math.max(0, Math.min(63, y - 3))];
+            redraw();
+            return;
+        }
+        if (!dragging) return;
         if (tool === 'pen' || tool === 'eraser') {
             stroke(last[0], last[1], x, y, tool === 'eraser' ? 0 : 1);
             last = [x, y];
@@ -120,11 +154,28 @@ export function oledEditor(getConfig, mark, link) {
         redraw();
     });
     canvas.addEventListener('pointerup', () => {
+        if (dragKey !== null) { dragKey = null; dirty = true; mark(); return; }
         if (!dragging) return;
         dragging = false; snapshot = null;
         dirty = true; mark();
     });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
+    /* The selected key's action mapping mirrors the top-panel dropdown. */
+    const mapSel = by('oled-key-map');
+    actions.forEach((name, i) => mapSel.add(new Option(name, i)));
+    function syncKeyMap() {
+        const c = getConfig();
+        if (selected < 0 || c.oled.layout !== 0) { mapSel.hidden = true; return; }
+        mapSel.hidden = false;
+        by('oled-key-name').textContent = '按键 ' + (selected + 1) + ' 映射';
+        mapSel.value = String(c.profiles[c.active].map[selected]);
+    }
+    mapSel.onchange = () => {
+        if (selected < 0) return;
+        const c = getConfig();
+        c.profiles[c.active].map[selected] = +mapSel.value;
+        mark(); syncKeyMap();
+    };
     by('oled-layout').onchange = e => { getConfig().oled.layout = +e.target.value; mark(); sync(); };
     by('oled-height').onchange = e => { getConfig().oled.height = +e.target.value; mark(); sync(); };
     for (const [id, bit] of FLAGS) by(id).onchange = e => {

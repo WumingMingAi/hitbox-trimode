@@ -26,18 +26,33 @@ const key32 = [3, 1, 0, 2, 4, 5, 6, 7, 8, 9, 10, 11];
 const xy32b = [[11, 9], [11, 21], [2, 21], [20, 21], [44, 9], [66, 9], [88, 9], [110, 9],
                [44, 21], [66, 21], [88, 21], [110, 21]];
 /* GP2040-style default grid: direction cross, 4x2 action cluster, top row. */
-const xyG = [[11, 33], [11, 43], [2, 43], [20, 43],
+export const defaultKeyPos = [[11, 33], [11, 43], [2, 43], [20, 43],
              [38, 33], [59, 33], [80, 33], [101, 33], [38, 45], [59, 45], [80, 45], [101, 45],
              [29, 55], [41, 55], [53, 55], [65, 55], [77, 55], [89, 55]];
 function drawStrip(f, v) {
-    for (let i = 0; i < 18; i++) for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++)
-        if (x === 0 || x === 6 || y === 0 || y === 6 || (v.keys & (1 << i))) pixel(f, i * 7 + x, 25 + y);
+    for (let i = 0; i < 18; i++)
+        circle(f, i * 7 + 3, 28, 3, !!(v.keys & (1 << i)));
+}
+/* Midpoint circle: outline when idle, filled disk when pressed. */
+function circle(f, cx, cy, r, fill) {
+    let x = r, y = 0, err = 1 - r;
+    while (x >= y) {
+        if (fill) {
+            for (let i = -x; i <= x; i++) { pixel(f, cx + i, cy + y); pixel(f, cx + i, cy - y); }
+            for (let i = -y; i <= y; i++) { pixel(f, cx + i, cy + x); pixel(f, cx + i, cy - x); }
+        } else {
+            pixel(f, cx + x, cy + y); pixel(f, cx + y, cy + x); pixel(f, cx - y, cy + x);
+            pixel(f, cx - x, cy + y); pixel(f, cx - x, cy - y); pixel(f, cx - y, cy - x);
+            pixel(f, cx + y, cy - x); pixel(f, cx + x, cy - y);
+        }
+        y++;
+        if (err < 0) err += 2 * y + 1;
+        else { x--; err += 2 * (y - x) + 1; }
+    }
 }
 function drawKeys(f, v, map, keys) {
-    for (let i = 0; i < keys.length; i++) for (let y = 0; y < 7; y++) for (let x = 0; x < 9; x++) {
-        if (x === 0 || x === 8 || y === 0 || y === 6 || (v.keys & (1 << keys[i])))
-            pixel(f, map[i][0] + x, map[i][1] + y);
-    }
+    for (let i = 0; i < keys.length; i++)
+        circle(f, map[i][0] + 4, map[i][1] + 3, 3, !!(v.keys & (1 << keys[i])));
 }
 const iconUsb = [0x24, 0x24, 0xff, 0x6c, 0x6c, 0xff, 0x42, 0x42];
 const iconBt = [0x08, 0x1c, 0x14, 0x7f, 0x14, 0x1c, 0x08, 0x00];
@@ -67,8 +82,9 @@ const dir = ['DPAD', 'LS', 'RS'];
 /* Renders the monochrome framebuffer (1024 bytes, SSD1306 page layout).
    view: {keys,mv,player,socd,direction,macros,transport,wired,turbo,locked}
    oled: {layout,flags,height} — flags bits hide: 1 bar, 2 mode, 4 keys, 8 socd, 16 macro.
-   canvas: Array(1024) of packed bytes. */
-export function renderFrame(out, view, oled, canvas) {
+   canvas: Array(1024) of packed bytes.
+   keyPos: 18 x [x,y] grid positions, defaults to defaultKeyPos. */
+export function renderFrame(out, view, oled, canvas, keyPos = defaultKeyPos) {
     out.fill(0);
     for (let i = 0; i < 1024; i++) out[i] |= canvas[i];
     if (oled.layout === 3) return; /* pure custom art */
@@ -122,5 +138,5 @@ export function renderFrame(out, view, oled, canvas) {
             label(out, 36 + 5 * i, 9, String(i + 1));
     }
     if (!(oled.flags & 1)) bar(out, 0, 20, view.mv);
-    if (!(oled.flags & 4)) drawKeys(out, view, xyG, key18);
+    if (!(oled.flags & 4)) drawKeys(out, view, keyPos, key18);
 }
