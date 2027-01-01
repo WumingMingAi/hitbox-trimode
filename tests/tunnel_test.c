@@ -49,10 +49,10 @@ static void lost_chunk_round(void)
     tunnel_pump(&t, 1000 + 50); /* too early for a retry round */
     assert(t.phase == T_WAITING && sent_count == 6 && !have_reply);
 
-    tunnel_pump(&t, 1000 + 100); /* silence window elapsed: re-arm */
+    tunnel_pump(&t, 1000 + 80); /* silence window elapsed: re-arm */
     assert(t.phase == T_SENDING && t.sent == 0);
     drop_mask = 0;
-    tunnel_pump(&t, 1000 + 100);
+    tunnel_pump(&t, 1000 + 80);
     assert(t.phase == T_WAITING && t.sent == 0x3f && sent_count == 12);
 
     /* The pad assembles the second round and answers byte-exactly. */
@@ -121,9 +121,9 @@ static void deadline_and_offline(void)
     have_reply = false;
     tunnel_pump(&t, 2000);
     assert(t.phase == T_WAITING && sent_count == 6 && !have_reply);
-    tunnel_pump(&t, 2000 + 1499); /* retries keep re-arming the round */
+    tunnel_pump(&t, 2000 + 2199); /* retries keep re-arming the round */
     assert(t.phase == T_SENDING && !have_reply);
-    tunnel_pump(&t, 2000 + 1500); /* deadline publishes r[6]=4 first */
+    tunnel_pump(&t, 2000 + 2200); /* deadline publishes r[6]=4 first */
     assert(t.phase == T_IDLE && have_reply);
     assert(!memcmp(published, q, 6) && published[6] == 4 && published[7] == 2);
 

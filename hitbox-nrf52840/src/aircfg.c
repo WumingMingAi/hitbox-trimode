@@ -6,7 +6,7 @@
 /* Chunks are resent from the unacked tail after this silence; the whole
    transaction dies after the deadline (the receiver's own timeout answers
    r[6]=4 before the web's 2.5 s poll window closes). */
-enum { CFG_RETRY_MS = 100, CFG_DEADLINE_MS = 2000, LIVE_MS = 60 };
+enum { CFG_RETRY_MS = 100, CFG_DEADLINE_MS = 2500, LIVE_MS = 60 };
 
 static struct editor edit;
 static struct cfg_assembly rx;

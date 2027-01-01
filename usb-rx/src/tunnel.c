@@ -8,8 +8,10 @@
    inside that window when the air link is dead. The retry round mirrors the
    pad's own reply retry (aircfg.c CFG_RETRY_MS); a lost chunk strands the
    pad's assembly until a fresh SOF arrives, so the whole request goes out
-   again while no reply chunk has landed. */
-enum { TUNNEL_DEADLINE_MS = 1500, CFG_REQ_RETRY_MS = 100 };
+   again while no reply chunk has landed. A short window starves lossy links:
+   at playing distance every round eats one retry interval, so give the
+   transaction as many rounds as the web poll allows. */
+enum { TUNNEL_DEADLINE_MS = 2200, CFG_REQ_RETRY_MS = 80 };
 
 void tunnel_reset(struct tunnel *t)
 {

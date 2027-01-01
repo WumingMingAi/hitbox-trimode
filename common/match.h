@@ -8,7 +8,10 @@ enum { MATCH_READ=32, MATCH_WRITE, MATCH_STATS, MATCH_SCAN, MATCH_PAIR, MATCH_BO
 struct match { uint8_t base[4], channel, slots; };
 static inline struct match match_factory(enum match_role role)
 {
-    return (struct match){{0xb7,0x46,0x32,0xda},40,role==PC_RX?2:1};
+    /* Single-slot factory default; multi-player receivers opt in via the
+       web page (启用槽位数). A second slot enumerates a second, dead
+       XInput interface that Steam lists as a second controller. */
+    return (struct match){{0xb7,0x46,0x32,0xda},40,1};
 }
 static inline bool match_valid(struct match m, enum match_role role)
 {

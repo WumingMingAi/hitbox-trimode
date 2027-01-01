@@ -85,7 +85,7 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 
 接收器同样在 0xe8000 起有一个 16 KiB 的 `hitbox_nvs`（配对网络记录 2）。**刷固件不清 NVS**——UF2 只写 0x26000 起的应用区。`wipe/` 恢复出厂固件抹掉整个 0xe8000–0xec000（本体两个 8 KiB 分区 + 接收器一个 16 KiB 分区都在此范围内，一个镜像双端通用），随后 GPREGRET=0x57 重启进 UF2 盘符。
 
-配置结构 `struct configuration` 尾部追加 `transport` 字段升级到 **v4**，追加 `oled`（layout/flags/height）+ `canvas[1024]` 升级到 **v5**（`offsetof(canvas)==418` 静态断言）；`store.c` 的迁移梯子：v1（87 字节记录 1）→ v2 → v3 → v4 → v5（前缀读 + 补默认值），全部有 host 测试覆盖。新增字段必须追加到结构体**末尾**并保持 `offsetof(fx)==87` 静态断言不变——**settings 长在 effects 中间，禁止在 settings 里加字段**（会破坏旧记录字节对齐），配置级新字段一律走尾部追加。
+配置结构 `struct configuration` 尾部追加 `transport` 字段升级到 **v4**，追加 `oled`（layout/flags/height）+ `canvas[1024]` 升级到 **v5**（`offsetof(canvas)==418` 静态断言），追加 `key_pos[18][2]`（GP2040 布局按键网格位置，默认=出厂网格）升级到 **v6**（`offsetof(key_pos)==1442`）；`store.c` 的迁移梯子：v1（87 字节记录 1）→ v2 → v3 → v4 → v5 → v6（前缀读 + 补默认值），全部有 host 测试覆盖。新增字段必须追加到结构体**末尾**并保持 `offsetof(fx)==87` 静态断言不变——**settings 长在 effects 中间，禁止在 settings 里加字段**（会破坏旧记录字节对齐），配置级新字段一律走尾部追加。
 
 ## 6. 测试
 

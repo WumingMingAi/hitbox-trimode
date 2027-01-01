@@ -91,43 +91,46 @@ static void power_and_frame(struct effects fx)
     assert(l.rgb[0][0]>0 && !l.rgb[0][1] && l.rgb[9][1]);
     static const struct oled_cfg classic={0};
     static const uint8_t blank[1024];
-    uint8_t idle[1024],frame[1024];v=(struct indicators){0};oled_frame(idle,&v,&classic,blank);
+    static const uint8_t pos[18][2]={{11,33},{11,43},{2,43},{20,43},
+        {38,33},{59,33},{80,33},{101,33},{38,45},{59,45},{80,45},{101,45},
+        {29,55},{41,55},{53,55},{65,55},{77,55},{89,55}};
+    uint8_t idle[1024],frame[1024];v=(struct indicators){0};oled_frame(idle,&v,&classic,blank,pos);
     for (unsigned i=0;i<18;i++) {
-        v.keys=K(i);oled_frame(frame,&v,&classic,blank);unsigned set=0;
+        v.keys=K(i);oled_frame(frame,&v,&classic,blank,pos);unsigned set=0;
         for (unsigned j=0;j<1024;j++) {
             assert((idle[j] & frame[j])==idle[j]);
             set+=__builtin_popcount((unsigned)(idle[j]^frame[j]));
         }
-        assert(set==35); /* each held key fills its own 7x5 interior */
+        assert(set==7); /* each held key fills its disc beyond the ring (23-16) */
     }
     v.keys=0;v.socd=3;v.direction=1;v.player=4;v.wired=true;
-    v.turbo=true;v.macros=63;v.mv=4200;oled_frame(frame,&v,&classic,blank);
+    v.turbo=true;v.macros=63;v.mv=4200;oled_frame(frame,&v,&classic,blank,pos);
     assert(memcmp(frame,idle,128)); /* header tokens change */
     assert(memcmp(frame+128,idle+128,128)); /* macro row appears */
     assert(!memcmp(frame+4*128,idle+4*128,4*128)); /* key grid untouched */
 
     /* Custom art ORs underneath every element. */
     uint8_t art[1024]={0};art[0]=0x80;art[511]=0x0a;art[1023]=0x15;
-    oled_frame(frame,&v,&classic,art);
+    oled_frame(frame,&v,&classic,art,pos);
     assert(frame[0]&0x80 && frame[511]==0x0a && frame[1023]==0x15);
     /* With the key map hidden, pressed keys must not change any pixel. */
     static const struct oled_cfg nokeys={.flags=OLED_FLAG_KEYS};
     uint8_t baseline[1024];
-    v=(struct indicators){0};oled_frame(baseline,&v,&nokeys,blank);
-    v=(struct indicators){.keys=K(3)};oled_frame(frame,&v,&nokeys,blank);
+    v=(struct indicators){0};oled_frame(baseline,&v,&nokeys,blank,pos);
+    v=(struct indicators){.keys=K(3)};oled_frame(frame,&v,&nokeys,blank,pos);
     assert(!memcmp(frame,baseline,1024));
     /* 32-row panels never touch the lower half. */
     v=(struct indicators){0};
-    oled_frame(frame,&v,&(struct oled_cfg){.height=OLED_H32},blank);
+    oled_frame(frame,&v,&(struct oled_cfg){.height=OLED_H32},blank,pos);
     assert(!memcmp(frame+512,blank+512,512));
     /* Layout 3 is the user's art, byte for byte. */
-    oled_frame(frame,&v,&(struct oled_cfg){.layout=3},art);
+    oled_frame(frame,&v,&(struct oled_cfg){.layout=3},art,pos);
     assert(!memcmp(frame,art,1024));
     /* The minimal layout shows the battery bar; its flag hides it again. */
     v=(struct indicators){.mv=3900};
-    oled_frame(frame,&v,&(struct oled_cfg){.layout=1},blank);
+    oled_frame(frame,&v,&(struct oled_cfg){.layout=1},blank,pos);
     assert(frame[6*128]&0x02 && frame[7*128]&0x02);
-    oled_frame(frame,&v,&(struct oled_cfg){.layout=1,.flags=OLED_FLAG_BAR},blank);
+    oled_frame(frame,&v,&(struct oled_cfg){.layout=1,.flags=OLED_FLAG_BAR},blank,pos);
     assert(!(frame[6*128]&0x02) && !(frame[7*128]&0x02));
 }
 static int reject_save(const struct configuration *cfg) { (void)cfg;return -1; }

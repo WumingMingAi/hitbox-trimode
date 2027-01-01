@@ -72,27 +72,42 @@ static const uint8_t xy[18][2]={{3,26},{15,23},{27,26},{35,39},{55,21},{71,17},{
 static const uint8_t key32[12]={3,1,0,2,4,5,6,7,8,9,10,11};
 static const uint8_t xy32b[12][2]={{11,9},{11,21},{2,21},{20,21},
     {44,9},{66,9},{88,9},{110,9},{44,21},{66,21},{88,21},{110,21}};
+/* Midpoint circle: outline when idle, filled disk when pressed. */
+static void circle(uint8_t *f,int cx,int cy,unsigned r,bool fill)
+{
+    int x=(int)r, y=0, err=1-(int)r;
+    while (x>=y) {
+        if (fill) {
+            for (int i=-x;i<=x;i++) { pixel(f,(unsigned)(cx+i),(unsigned)(cy+y)); pixel(f,(unsigned)(cx+i),(unsigned)(cy-y)); }
+            for (int i=-y;i<=y;i++) { pixel(f,(unsigned)(cx+i),(unsigned)(cy+x)); pixel(f,(unsigned)(cx+i),(unsigned)(cy-x)); }
+        } else {
+            pixel(f,(unsigned)(cx+x),(unsigned)(cy+y)); pixel(f,(unsigned)(cx+y),(unsigned)(cy+x));
+            pixel(f,(unsigned)(cx-y),(unsigned)(cy+x)); pixel(f,(unsigned)(cx-x),(unsigned)(cy+y));
+            pixel(f,(unsigned)(cx-x),(unsigned)(cy-y)); pixel(f,(unsigned)(cx-y),(unsigned)(cy-x));
+            pixel(f,(unsigned)(cx+y),(unsigned)(cy-x)); pixel(f,(unsigned)(cx+x),(unsigned)(cy-y));
+        }
+        y++;
+        if (err<0) err+=2*y+1;
+        else { x--; err+=2*(y-x)+1; }
+    }
+}
 static void draw_keys(uint8_t *f,const struct indicators *v,
                       const uint8_t map[][2],const uint8_t *keys,unsigned count)
 {
-    for (unsigned i=0;i<count;i++) for (unsigned y=0;y<7;y++) for (unsigned x=0;x<9;x++) {
-        if (x==0 || x==8 || y==0 || y==6 || (v->keys & (1u<<keys[i]))) pixel(f,map[i][0]+x,map[i][1]+y);
-    }
+    /* Each 9x7 cell hosts a 7x7 disc centered at +4/+3. */
+    for (unsigned i=0;i<count;i++)
+        circle(f,(int)map[i][0]+4,(int)map[i][1]+3,3,(v->keys & (1u<<keys[i]))!=0);
 }
 static const uint8_t self[18]={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17};
 static void keys18(uint8_t *f,const struct indicators *v)
 {
     draw_keys(f,v,xy,self,18);
 }
-/* GP2040-style default grid: direction cross, 4x2 action cluster, top row. */
-static const uint8_t xyG[18][2]={{11,33},{11,43},{2,43},{20,43},
-    {38,33},{59,33},{80,33},{101,33},{38,45},{59,45},{80,45},{101,45},
-    {29,55},{41,55},{53,55},{65,55},{77,55},{89,55}};
-/* Single-row 18-key strip for 32-row panels: 7x7 cells, pressed = filled. */
+/* Single-row 18-key strip for 32-row panels: 7x7 discs, pressed = filled. */
 static void draw_strip(uint8_t *f,const struct indicators *v)
 {
-    for (unsigned i=0;i<18;i++) for (unsigned y=0;y<7;y++) for (unsigned x=0;x<7;x++)
-        if (x==0 || x==6 || y==0 || y==6 || (v->keys & (1u<<i))) pixel(f,i*7+x,25+y);
+    for (unsigned i=0;i<18;i++)
+        circle(f,(int)(i*7)+3,28,3,(v->keys & (1u<<i))!=0);
 }
 /* 8x8 transport icons, row major, MSB left. */
 static const uint8_t icon_usb[8]={0x24,0x24,0xff,0x6c,0x6c,0xff,0x42,0x42};
@@ -123,7 +138,7 @@ static void bar(uint8_t *f,unsigned x,unsigned y,uint16_t mv)
     } else label(f,x+30,y+2,"--");
 }
 void oled_frame(uint8_t f[1024],const struct indicators *v,const struct oled_cfg *o,
-                const uint8_t canvas[1024])
+                const uint8_t canvas[1024],const uint8_t key_pos[18][2])
 {
     static const char *const socd[]={"NEUTRAL","UP","LAST","FIRST"};
     static const char *const dir[]={"DPAD","LS","RS"};
@@ -196,5 +211,5 @@ void oled_frame(uint8_t f[1024],const struct indicators *v,const struct oled_cfg
         }
     }
     if (!(o->flags & OLED_FLAG_BAR)) bar(f,0,20,v->mv);
-    if (!(o->flags & OLED_FLAG_KEYS)) draw_keys(f,v,xyG,self,18);
+    if (!(o->flags & OLED_FLAG_KEYS)) draw_keys(f,v,key_pos,self,18);
 }

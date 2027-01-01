@@ -13,25 +13,30 @@ int store_open(struct configuration *c)
     struct configuration stored=*c;
     ssize_t n=nvs_read(&fs,3,&stored,sizeof(stored));
     if (n==sizeof(stored) && config_valid(&stored)) { *c=stored; return 0; }
-    /* v4 ends at transport; oled and canvas stay at their zero defaults. */
+    /* v5 ends at canvas; key_pos stays at its default grid. */
+    if (n==offsetof(struct configuration,key_pos) && stored.version==5) {
+        stored.version=6;
+        if (config_valid(&stored)) { *c=stored; return 0; }
+    }
+    /* v4 ends at transport; oled, canvas and key_pos stay at their defaults. */
     if (n==offsetof(struct configuration,oled) && stored.version==4) {
-        stored.version=5;
+        stored.version=6;
         if (config_valid(&stored)) { *c=stored; return 0; }
     }
     if (n==offsetof(struct configuration,eager) && stored.version==2) {
-        stored.version=5;
+        stored.version=6;
         if (config_valid(&stored)) { *c=stored; return 0; }
     }
     /* v3 lacks the trailing transport byte; a prefix read matches its record. */
     if (n==offsetof(struct configuration,transport) && stored.version==3) {
-        stored.version=5; stored.transport=TRANSPORT_ESB;
+        stored.version=6; stored.transport=TRANSPORT_ESB;
         if (config_valid(&stored)) { *c=stored; return 0; }
     }
     if (n!=-ENOENT) return -EINVAL;
     /* Record 1 is the exact 87-byte v1 record. Read it whole to verify its NVS CRC. */
     size_t legacy=offsetof(struct configuration,fx);
     if (nvs_read(&fs,1,&stored,legacy)==(ssize_t)legacy && stored.version==1) {
-        stored.version=5;
+        stored.version=6;
         if (config_valid(&stored)) *c=stored;
     }
     return 0;

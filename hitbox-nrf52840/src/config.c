@@ -4,6 +4,7 @@
 _Static_assert(sizeof(struct profile) == 21, "profile wire format");
 _Static_assert(offsetof(struct configuration, fx) == 87, "NVS schema v1");
 _Static_assert(offsetof(struct configuration, canvas) == 418, "NVS schema v5");
+_Static_assert(offsetof(struct configuration, key_pos) == 1442, "NVS schema v6");
 /* HX, version, command, token LE16, result, slot. Profile payload begins at 10. */
 void config_command(struct editor *e, struct configuration *c, const uint8_t *q,
                     uint8_t *r, int (*save)(const struct configuration *))
@@ -40,6 +41,18 @@ void config_command(struct editor *e, struct configuration *c, const uint8_t *q,
         }
         if (!e->editing) { r[6]=2; break; }
         memcpy(&e->draft.canvas[page*(HID_BYTES-10)], q+10, len);
+        break;
+    }
+    case CMD_KEYS_READ:
+        memcpy(r+10, c->key_pos, 36); /* 18 x {x,y} */
+        break;
+    case CMD_KEYS_STAGE: {
+        if (!e->editing) { r[6]=2; break; }
+        for (unsigned i=0; i<KEY_COUNT; ++i) {
+            if (q[10+2*i] > 127 || q[11+2*i] > 63) { r[6]=2; break; }
+            e->draft.key_pos[i][0]=q[10+2*i];
+            e->draft.key_pos[i][1]=q[11+2*i];
+        }
         break;
     }
     case CMD_READ:

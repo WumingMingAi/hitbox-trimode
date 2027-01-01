@@ -19,6 +19,8 @@ const fake={
     if(q[3]===8) {const c=stored.canvas||new Array(1024).fill(0);reply.set(c.slice(slot*54,slot*54+54),10);}
     if(q[3]===9) {const len=slot===18?52:54;if(!draft.canvas)draft.canvas=new Array(1024).fill(0);
       draft.canvas.splice(slot*54,len,...q.slice(10,10+len));}
+    if(q[3]===10) reply.set(stored.keyPos.flat(),10);
+    if(q[3]===11) draft.keyPos=Array.from({length:18},(_,i)=>[q[10+2*i],q[11+2*i]]);
     if(q[3]===4) {draft.active=q[8];draft.divider=q[9];
       if(q[36]===14)draft.oled={layout:q[37],flags:q[38],height:q[39]};stored=draft;}
     reply[8]=stored.active;reply[9]=stored.divider;
@@ -43,6 +45,7 @@ await link.read(); /* re-probe: the legacy block above left extended=false */
 const art=defaults();art.canvas=Array(1024).fill(0);
 art.canvas[0]=0xff;art.canvas[511]=0xaa;art.canvas[1023]=0x55;
 art.oled={layout:2,flags:0x15,height:1};
+art.keyPos[3]=[50,20];art.keyPos[17]=[120,60];
 assert.deepEqual(await link.save(art,true),art);
 assert.deepEqual(await link.readCanvas(),art.canvas);
 assert.deepEqual(await link.save(art),art); /* unchanged canvas skips op 9 */
@@ -72,7 +75,7 @@ const rx={
   async sendFeatureReport(id,q) {
     await fake.sendFeatureReport(id,q);
     if(q[3]===32){reply[7]=2;reply[63]=13;reply.set([0xb7,0x46,0x32,0xda],8);reply[12]=40;reply[13]=2;}
-    if(q[3]>=1 && q[3]<=9 && tunnelFail) reply[6]=4;
+    if(q[3]>=1 && q[3]<=11 && tunnelFail) reply[6]=4;
   },
   async receiveFeatureReport(){return new DataView(reply.buffer);}
 };

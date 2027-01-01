@@ -100,7 +100,7 @@ int main(void)
         match_service();
         bool sleep=active!=TRANSPORT_USB && ms-activity>=300000 && !playback.playing
                    && !ble_config_active();
-        accessory_update(&cfg.fx.settings,&view,&cfg.oled,cfg.canvas,ms,ms-activity,sleep);
+        accessory_update(&cfg.fx.settings,&view,&cfg.oled,cfg.canvas,cfg.key_pos,ms,ms-activity,sleep);
         if (sleep) {
             if (active==TRANSPORT_ESB) { radio_close(); active=TRANSPORT_USB; } /* reopen next loop */
             /* BLE keeps advertising and the link alive; any input wakes us. */

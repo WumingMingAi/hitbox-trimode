@@ -1,14 +1,21 @@
 /* SPDX-License-Identifier: MIT */
 #include "engine.h"
 #define MASK(i) (1u << (i))
+/* GP2040-style default key grid (direction cross, 4x2 action cluster, top row). */
+static const uint8_t default_key_pos[18][2] = {
+    {11,33},{11,43},{2,43},{20,43},
+    {38,33},{59,33},{80,33},{101,33},{38,45},{59,45},{80,45},{101,45},
+    {29,55},{41,55},{53,55},{65,55},{77,55},{89,55}
+};
 void config_defaults(struct configuration *c)
 {
     static const uint8_t layout[KEY_COUNT] = {
         LEFT, DOWN, RIGHT, UP, X, Y, RB, LB, A, B, RT, LT,
         BACK, START, LS_CLICK, RS_CLICK, GUIDE, AUX
     };
-    *c = (struct configuration){.version=5, .transport=TRANSPORT_ESB};
+    *c = (struct configuration){.version=6, .transport=TRANSPORT_ESB};
     effects_defaults(&c->fx);
+    memcpy(c->key_pos, default_key_pos, sizeof(c->key_pos));
     for (unsigned i=0; i<PROFILE_COUNT; ++i) {
         c->profiles[i].debounce = 2;
         memcpy(c->profiles[i].map, layout, sizeof(layout));
@@ -25,10 +32,12 @@ bool profile_valid(const struct profile *p)
 bool config_valid(const struct configuration *c)
 {
     if (c->divider_x10 && (c->divider_x10 < 15 || c->divider_x10 > 50)) return false;
-    if (!effects_valid(&c->fx) || c->version != 5 || c->eager>1 || c->locked>1 || c->neutral>1 ||
+    if (!effects_valid(&c->fx) || c->version != 6 || c->eager>1 || c->locked>1 || c->neutral>1 ||
         (c->transport != TRANSPORT_ESB && c->transport != TRANSPORT_BLE) ||
         c->active >= PROFILE_COUNT || c->oled.layout > OLED_LAYOUT_MAX ||
         c->oled.flags > OLED_FLAGS_MAX || c->oled.height > OLED_H32) return false;
+    for (unsigned i=0; i<KEY_COUNT; ++i)
+        if (c->key_pos[i][0] > 127 || c->key_pos[i][1] > 63) return false;
     for (unsigned i=0; i<PROFILE_COUNT; ++i)
         if (!profile_valid(&c->profiles[i])) return false;
     return true;

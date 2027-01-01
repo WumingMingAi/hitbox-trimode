@@ -31,6 +31,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
         class Board extends EventTarget {
             rules=[0,0,0];net=[183,70,50,218,40,1];
             oled=[0,0,0];canvas=Array(1024).fill(0);
+            keyPos=Array.from({length:18},(_,i)=>[11,33]);
+            rows=rows;
             productId=3;
             role=1;tunnelFail=false;
             async open(){ this.opened=true; }
@@ -54,13 +56,15 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
                 if (op===7) this.draft[1][n]=[...q.slice(10,n?61:28)];
                 if (op===8) this.r.set(this.canvas.slice(n*54,n*54+54),10);
                 if (op===9) {const len=n===18?52:54;this.canvas.splice(n*54,len,...q.slice(10,10+len));}
+                if (op===10) this.r.set(this.keyPos.flat(),10);
+                if (op===11) this.keyPos=Array.from({length:18},(_,i)=>[q[10+2*i],q[11+2*i]]);
                 if(op===33)this.net=[...q.slice(8,14)];
                 if(op===35){this.r.set([66,2+n*40,n?39:40],8);this.r.fill(90,11,11+(n?39:40));}
                 if(op===36)this.r[8]=q[8]?1:2;
                 if(op===37 && String.fromCharCode(...q.slice(8,16))!=="UF2!5284")this.r[6]=2;
                 if (op===4) {this.rules=[...q.slice(33,36)];if(q[36]===14)this.oled=[q[37],q[38],q[39]];
                     rows.splice(0,4,...this.draft[0]);fx.splice(0,7,...this.draft[1]); }
-                if (this.tunnelFail && op>=1 && op<=9) this.r[6]=4;
+                if (this.tunnelFail && op>=1 && op<=11) this.r[6]=4;
             }
             async receiveFeatureReport(){ return new DataView(this.r.buffer); }
         }
@@ -110,6 +114,22 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
     page.locator('#save-fx').click()
     expect(page.locator('#status')).to_contain_text('已写入')
     assert page.evaluate("() => (window.__board.canvas[1] >> 1) & 1") == 1
+    # Drag key 5 to a custom position and remap it via the editor dropdown.
+    page.locator('#oled-layout').select_option('0')
+    page.locator('#oled-height').select_option('0')
+    page.locator('#oled-canvas').scroll_into_view_if_needed()
+    box = page.locator('#oled-canvas').bounding_box()
+    page.mouse.move(box['x'] + 63 * 4, box['y'] + 36 * 4)  # key 5 disc centre
+    page.mouse.down()
+    page.mouse.move(box['x'] + 70 * 4, box['y'] + 45 * 4, steps=3)
+    page.mouse.up()
+    expect(page.locator('#oled-key-map')).to_be_visible()
+    expect(page.locator('#oled-key-name')).to_contain_text('按键 6')
+    page.locator('#oled-key-map').select_option('25')
+    page.locator('#save-fx').click()
+    expect(page.locator('#status')).to_contain_text('已写入')
+    assert page.evaluate("() => window.__board.keyPos[5][0]") == 66
+    assert page.evaluate("() => window.__board.rows[0][3 + 5]") == 25
     page.locator('#connect').click()
     page.locator('#connect').click()
     expect(page.locator('#status')).to_contain_text('已读取')
