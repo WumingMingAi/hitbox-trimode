@@ -41,7 +41,15 @@
 <h3>宏编辑器</h3><div class="macro-select"><label>编辑宏<select id="macro-index"></select></label>
 <label>播放方式<select id="macro-mode"><option>单次播放</option><option>按住循环</option><option>再按打断</option></select></label></div>
 <p>在上方面板把实体键映射为对应宏。每步勾选同时按下的动作，间隔期间释放该宏的动作。</p>
-<div id="steps"></div><button id="add-step" type="button">添加一步</button></fieldset></section>
+<div id="steps"></div><button id="add-step" type="button">添加一步</button>
+<section id="oled-editor" hidden><h3>OLED 自定义图案（v1.4 固件）</h3>
+<p>画布内容保存后铺在屏幕所有元素之下，预览与实体屏逐像素一致（面板高度 32 行时下方内容不显示，红色线为边界）。左键拖动画笔/直线/矩形，右键临时切换橡皮，点击「填充」闭合区域。</p>
+<div class="oled-row"><label>布局预设<select id="oled-layout"><option>经典</option><option>极简</option><option>状态栏</option><option>纯自定义</option></select></label>
+<label>面板高度<select id="oled-height"><option value="0">128×64</option><option value="1">128×32</option></select></label></div>
+<div id="oled-flags" class="checks"><label><input type="checkbox" id="oled-bar">电量条</label><label><input type="checkbox" id="oled-mode">模式</label><label><input type="checkbox" id="oled-keys">按键图</label><label><input type="checkbox" id="oled-socd">SOCD 文字</label><label><input type="checkbox" id="oled-macro">宏文字</label></div>
+<div class="oled-tools"><button id="oled-pen" type="button">画笔</button><button id="oled-eraser" type="button">橡皮</button><button id="oled-line" type="button">直线</button><button id="oled-rect" type="button">矩形</button><button id="oled-fill" type="button">填充</button><button id="oled-clear" type="button">清空</button><span id="oled-tool-hint"></span></div>
+<canvas id="oled-canvas" width="128" height="64" aria-label="OLED 像素画布"></canvas></section>
+</fieldset></section>
 <section class="panel network"><div class="panelhead"><h2>无线匹配与接收器管理</h2><span id="role">未连接</span></div>
 <p>发射端和接收端使用相同的网络 ID 与信道；每台发射端选择独立槽位。</p>
 <p>无线改键与按键测试：2.4G 直接连接接收器即可；蓝牙模式下先在本体上按住 <b>AUX+Start+LS 2 秒</b> 进入配置模式（广播名变为 HitBox-CFG），再点上方「蓝牙配置连接」。</p>

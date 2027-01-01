@@ -1,7 +1,9 @@
 import {effectsEditor} from './editor.mjs';
+import {oledEditor} from './oled_editor.mjs';
 import {scanPage,pins,actions,defaults,validate,Link,BleLink,liveReport,networkBytes,slotStats} from './model.mjs';
 const $=id=>document.getElementById(id);
 let config=defaults(), tab=0, key=0, device=null, ble=null, link=null, busy=false;
+let oledEd=null, lastLive=null, shownOled=null;
 const xy=[[11,56],[21,52],[31,56],[37,80],[52,45],[64,38],[76,40],[88,47],
           [52,66],[64,59],[76,61],[88,68],[22,19],[33,19],[44,19],[55,19],[66,19],[77,19]];
 const setStatus=text=>{$('status').textContent=text;};
@@ -60,7 +62,27 @@ function render() {
   $('connect').textContent=device?'断开设备':'连接设备'; $('connect').disabled=busy;
   $('connect-ble').textContent=ble?'断开蓝牙':'蓝牙配置连接'; $('connect-ble').disabled=busy || !!device;
   $('save').disabled=!link || busy;
+  const oledOk=config.schema===2 && !!link?.canvas;
+  $('oled-editor').hidden=!oledOk;
+  if (oledOk) {
+    if (shownOled!==config.oled) { oledEd.render(); shownOled=config.oled; }
+    oledPreview();
+  } else shownOled=null;
   for(const id of ['mapping','socd','output','debounce','active','divider','import','export']) $(id).disabled=busy;
+}
+/* The firmware preview needs the live report plus what only the config
+   knows (SOCD/方向/宏存在性) and the link kind (transport). */
+function oledPreview() {
+  if (!oledEd || $('oled-editor').hidden) return;
+  const p=config.profiles[config.active]||config.profiles[0];
+  let macros=0;
+  for (let i=0;i<6;i++) if (config.effects?.macros?.[i]?.steps?.length) macros|=1<<i;
+  const s=lastLive||{pressed:0,mv:0,locked:false};
+  oledEd.preview({
+    keys:s.pressed, mv:s.mv, player:role===1?1:0, socd:p.socd, direction:p.output,
+    macros, transport:ble?2:role===2?1:0, wired:!!device && role===1,
+    turbo:false, locked:s.locked || !!(config.rules?.[1])
+  });
 }
 function resetDevice() {
   device?.removeEventListener('inputreport',onLive);
@@ -79,6 +101,7 @@ function applyLive(s) {
   }
   lastLock=s.locked;
   $('teststate').textContent=s.locked?'实时测试 · LOCK':'实时测试已连接'; $('liveprofile').textContent='0'+(s.profile+1);
+  lastLive=s; oledPreview();
   const pct=Math.round(Math.min(1,Math.max(0,(s.mv-3300)/900))*100);
   $('battery').textContent=s.source ? pct+'% · '+(s.mv/1000).toFixed(2)+' V':'待测';
   $('source').textContent=['无有效读数','P0.04 分压','电池供电','上次拔线读数'][s.source]??'未知';
@@ -115,6 +138,7 @@ $('connect').onclick=()=>work(async()=>{
       $('netid').value=hex(r.slice(8,12)); $('channel').value=r[12]; $('slots').value=r[13];
     } catch(e) { if(chosen.productId!==3) throw e; role=-1; }
     if(role===1 || role===2 || role===-1) {config=await link.read(); tab=config.active;}
+    if (oledEd) await oledEd.refresh();
     setStatus(role===2?'已通过接收器读取本体配置（2.4G 隧道）。':
       role===-1?'已读取旧版配置档；无线匹配需要升级固件。':'已读取设备配置。');
   } catch(e) {resetDevice(); await chosen.close().catch(()=>{}); throw e;}
@@ -139,12 +163,15 @@ $('connect-ble').onclick=()=>work(async()=>{
   ble=b; link=b; role=1; maintenance=false;
   try {
     config=await b.read(); tab=config.active;
+    if (oledEd) await oledEd.refresh();
   } catch(e) { resetDevice(); server.disconnect(); throw e; }
   await b.onLive(applyLive);
   setStatus('已通过蓝牙读取本体配置，实时测试运行中。');
 });
 $('save').onclick=()=>work(async()=>{
-  config=await link.save(config); setStatus('已写入设备，并回读核对配置。');
+  config=await link.save(config, oledEd ? oledEd.canvasDirty() : false);
+  if (oledEd) oledEd.clearDirty();
+  setStatus('已写入设备，并回读核对配置。');
 });
 $('save-fx').onclick=()=>$('save').click();
 const dirty=()=>{render();setStatus('当前编辑尚未保存到设备。');};
@@ -210,4 +237,6 @@ $('dfu').onclick=()=>work(async()=>{
   await link.command(37,0,null,0,0,new TextEncoder().encode('UF2!5284'));
   setStatus('已请求重启，请查看 UF2 盘。');
 });
-elements();render();
+elements();
+oledEd=oledEditor(()=>config,()=>setStatus('当前编辑尚未保存到设备。'),()=>link);
+render();
