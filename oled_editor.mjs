@@ -107,7 +107,7 @@ export function oledEditor(getConfig, mark, link) {
         return [Math.max(0, Math.min(127, Math.floor((e.clientX - r.left) / r.width * 128))),
                 Math.max(0, Math.min(63, Math.floor((e.clientY - r.top) / r.height * 64)))];
     };
-    /* Grab a key disc to drag it (GP2040 layout, 64 rows, keys visible). */
+    /* Grab a key disc to drag it (default layout, 64 rows, keys visible). */
     function keyAt(x, y) {
         const o = getConfig().oled;
         if (o.layout !== 0 || o.height === 1 || (o.flags & 4)) return -1;

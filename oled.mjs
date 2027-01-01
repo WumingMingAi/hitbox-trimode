@@ -25,10 +25,12 @@ const xy = [[3, 26], [15, 23], [27, 26], [35, 39], [55, 21], [71, 17], [87, 18],
 const key32 = [3, 1, 0, 2, 4, 5, 6, 7, 8, 9, 10, 11];
 const xy32b = [[11, 9], [11, 21], [2, 21], [20, 21], [44, 9], [66, 9], [88, 9], [110, 9],
                [44, 21], [66, 21], [88, 21], [110, 21]];
-/* GP2040-style default grid: direction cross, 4x2 action cluster, top row. */
-export const defaultKeyPos = [[11, 33], [11, 43], [2, 43], [20, 43],
-             [38, 33], [59, 33], [80, 33], [101, 33], [38, 45], [59, 45], [80, 45], [101, 45],
-             [29, 55], [41, 55], [53, 55], [65, 55], [77, 55], [89, 55]];
+/* Default key grid, classic HitBox arrangement: LS left of the direction
+   row (LEFT/DOWN/RIGHT), UP below centre, 4x2 actions, five small keys. */
+export const defaultKeyPos = [[2, 39],
+             [11, 33], [20, 33], [29, 33], [20, 45],
+             [46, 33], [67, 33], [88, 33], [109, 33], [46, 45], [67, 45], [88, 45], [109, 45],
+             [58, 55], [72, 55], [86, 55], [100, 55], [114, 55]];
 function drawStrip(f, v) {
     for (let i = 0; i < 18; i++)
         circle(f, i * 7 + 3, 28, 3, !!(v.keys & (1 << i)));
@@ -51,8 +53,10 @@ function circle(f, cx, cy, r, fill) {
     }
 }
 function drawKeys(f, v, map, keys) {
-    for (let i = 0; i < keys.length; i++)
-        circle(f, map[i][0] + 4, map[i][1] + 3, 3, !!(v.keys & (1 << keys[i])));
+    for (let i = 0; i < keys.length; i++) {
+        const r = keys[i] >= 13 ? 2 : 3; /* the five function keys are smaller */
+        circle(f, map[i][0] + 4, map[i][1] + 3, r, !!(v.keys & (1 << keys[i])));
+    }
 }
 const iconUsb = [0x24, 0x24, 0xff, 0x6c, 0x6c, 0xff, 0x42, 0x42];
 const iconBt = [0x08, 0x1c, 0x14, 0x7f, 0x14, 0x1c, 0x08, 0x00];
