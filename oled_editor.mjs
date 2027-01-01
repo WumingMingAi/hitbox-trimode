@@ -66,7 +66,7 @@ export function oledEditor(getConfig, mark, link) {
         else stroke(x0, y0, x1, y1, on);
     }
     function redraw() {
-        renderFrame(frame, lastView || {keys: 0, mv: 0, player: 0, socd: 0, direction: 0,
+        renderFrame(frame, lastView || {keys: 0, mv: 0, active: 0, player: 0, socd: 0, direction: 0,
             macros: 0, transport: 0, wired: false, turbo: false, locked: false},
             getConfig().oled, ensure());
         for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {

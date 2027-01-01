@@ -79,7 +79,8 @@ function oledPreview() {
   for (let i=0;i<6;i++) if (config.effects?.macros?.[i]?.steps?.length) macros|=1<<i;
   const s=lastLive||{pressed:0,mv:0,locked:false};
   oledEd.preview({
-    keys:s.pressed, mv:s.mv, player:role===1?1:0, socd:p.socd, direction:p.output,
+    keys:s.pressed, mv:s.mv, active:config.active, player:role===1?1:0,
+    socd:p.socd, direction:p.output,
     macros, transport:ble?2:role===2?1:0, wired:!!device && role===1,
     turbo:false, locked:s.locked || !!(config.rules?.[1])
   });
