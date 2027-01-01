@@ -97,7 +97,7 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 
 ## 7. 扩展方向
 
-- **OLED 屏（已可用，v1.2.0 起支持自定义图案）**：模块实物引出 P1.01/P1.02/P1.07；`app.overlay` 的 i2c0 默认就是 P1.02/P1.07，接 SSD1306 零固件改动，网页配置台把 accessory 设为 SSD1306 即可。`display.c` 的 `oled_frame()` 是数据驱动渲染：用户 canvas 位图（configuration.canvas[1024]）铺底 + 布局预设（经典/极简/状态/纯自定义）× 元素开关（flags 反置位）× 面板高度 64/32（accessories.c 按高度重初始化 mux）；`web-configurator/oled.mjs` 是逐像素 JS 镜像，CI 用 `tests/oled_golden.c | tests/oled_parity.mjs` 黄金向量保证两端一致。P1.01 可作屏 RST；RGB 仍需改版
+- **OLED 屏（已可用，v1.2.0 起支持自定义图案）**：模块实物引出 P1.01/P1.02/P1.07；`app.overlay` 的 i2c0 默认就是 P1.02/P1.07，接 SSD1306 零固件改动，网页配置台把 accessory 设为 SSD1306 即可。`display.c` 的 `oled_frame()` 是数据驱动渲染：用户 canvas 位图（configuration.canvas[1024]）铺底 + 布局预设（GP2040/极简/状态/纯自定义）× 元素开关（flags 反置位）× 面板高度 64/32（accessories.c 按高度重初始化 mux）；`web-configurator/oled.mjs` 是逐像素 JS 镜像，CI 用 `tests/oled_golden.c | tests/oled_parity.mjs` 黄金向量保证两端一致。P1.01 可作屏 RST；RGB 仍需改版
 - **无线改键/验键（已完成）**：2.4G 经接收器隧道、蓝牙经配置模式，见 §4.5 与 PROTOCOL_SPEC v1.2
 - **网页改蓝牙设置**：`config.c` 的 CMD_READ 扩展能力字节与 `web-configurator/model.mjs` 同步扩展，可加 transport/广播名编辑（配置通道已通，只差字段）。**能力字节规则：r[31] 永不递增**（旧网页严格相等 `r[31]===12`，递增会把新固件误判为旧版），新能力占用新字节——r[32]=赛事、r[36]=OLED canvas，下一个从 r[40] 起
 - **蓝牙省电**：休眠后降为慢速广播（`BT_GAP_ADV_SLOW_INT`）

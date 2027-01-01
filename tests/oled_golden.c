@@ -13,11 +13,11 @@ static bool first = true;
 static void scene(const char *name, const struct indicators *v, const struct oled_cfg *o)
 {
     oled_frame(frame, v, o, canvas);
-    printf("%s{\"name\":\"%s\",\"view\":{\"keys\":%u,\"mv\":%u,\"player\":%u,"
-           "\"socd\":%u,\"direction\":%u,\"macros\":%u,\"transport\":%u,"
+    printf("%s{\"name\":\"%s\",\"view\":{\"keys\":%u,\"mv\":%u,\"active\":%u,"
+           "\"player\":%u,\"socd\":%u,\"direction\":%u,\"macros\":%u,\"transport\":%u,"
            "\"wired\":%s,\"turbo\":%s,\"locked\":%s},\"oled\":{\"layout\":%u,"
            "\"flags\":%u,\"height\":%u},\"canvas\":\"",
-           first ? "" : ",", name, v->keys, v->mv, v->player, v->socd,
+           first ? "" : ",", name, v->keys, v->mv, v->active, v->player, v->socd,
            v->direction, v->macros, v->transport,
            v->wired ? "true" : "false", v->turbo ? "true" : "false",
            v->locked ? "true" : "false", o->layout, o->flags, o->height);
@@ -63,8 +63,8 @@ int main(void)
     v = (struct indicators){.keys = (1u<<2)|(1u<<9), .socd = 2, .direction = 1,
         .player = 4, .transport = TRANSPORT_ESB};
     scene("classic-h32", &v, &(struct oled_cfg){.height = OLED_H32});
-    v = (struct indicators){.keys = 0x3ffff, .mv = 4200, .player = 2, .socd = 1,
-        .direction = 2, .macros = 0x3f, .transport = TRANSPORT_BLE, .turbo = true};
+    v = (struct indicators){.keys = 0x3ffff, .mv = 4200, .active = 2, .player = 2,
+        .socd = 1, .direction = 2, .macros = 0x3f, .transport = TRANSPORT_BLE, .turbo = true};
     scene("classic-full", &v, &classic);
     printf("]\n");
     return 0;

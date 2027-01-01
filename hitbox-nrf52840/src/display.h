@@ -5,7 +5,7 @@ struct indicators {
     uint64_t lamp_session;
     uint32_t keys;
     uint16_t mv, lamp_gen;
-    uint8_t player, socd, direction, macros, transport;
+    uint8_t active, player, socd, direction, macros, transport;
     bool wired, turbo, locked;
 };
 struct lighting {

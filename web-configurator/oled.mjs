@@ -27,6 +27,14 @@ const xy32 = [[11, 2], [11, 14], [2, 14], [20, 14], [44, 2], [66, 2], [88, 2], [
               [44, 14], [66, 14], [88, 14], [110, 14]];
 const xy32b = [[11, 9], [11, 21], [2, 21], [20, 21], [44, 9], [66, 9], [88, 9], [110, 9],
                [44, 21], [66, 21], [88, 21], [110, 21]];
+/* GP2040-style default grid: direction cross, 4x2 action cluster, top row. */
+const xyG = [[11, 33], [11, 43], [2, 43], [20, 43],
+             [38, 33], [59, 33], [80, 33], [101, 33], [38, 45], [59, 45], [80, 45], [101, 45],
+             [29, 55], [41, 55], [53, 55], [65, 55], [77, 55], [89, 55]];
+function drawStrip(f, v) {
+    for (let i = 0; i < 18; i++) for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++)
+        if (x === 0 || x === 6 || y === 0 || y === 6 || (v.keys & (1 << i))) pixel(f, i * 7 + x, 25 + y);
+}
 function drawKeys(f, v, map, keys) {
     for (let i = 0; i < keys.length; i++) for (let y = 0; y < 7; y++) for (let x = 0; x < 9; x++) {
         if (x === 0 || x === 8 || y === 0 || y === 6 || (v.keys & (1 << keys[i])))
@@ -93,32 +101,28 @@ export function renderFrame(out, view, oled, canvas) {
         }
         return;
     }
-    const row = h32 ? 25 : 49;
-    if (!(oled.flags & 4)) {
-        if (h32) drawKeys(out, view, xy32, key32);
-        else drawKeys(out, view, xy, key18);
-    }
-    if (!(oled.flags & 8)) label(out, 0, row, socd[view.socd]);
-    label(out, 36, row, dir[view.direction]);
-    label(out, 60, row, 'P' + (view.player ? String(view.player) : '-'));
-    if (!(oled.flags & 2)) label(out, 76, row, view.wired ? 'USB' : view.transport === 2 ? 'BT' : '2G');
-    if (view.locked) label(out, 92, row, 'LOCK');
-    else if (view.turbo) label(out, 92, row, 'TURBO');
-    if (!h32) {
-        if (!(oled.flags & 1)) {
-            label(out, 0, 58, 'BAT');
-            if (view.mv) {
-                const pct = view.mv >= 4200 ? 100 : view.mv <= 3300 ? 0 : (view.mv - 3300) / 9 | 0;
-                const val = (pct === 100 ? '1' : ' ') +
-                            (pct >= 10 ? String(Math.floor(pct / 10) % 10) : ' ') + String(pct % 10);
-                label(out, 16, 58, val);
-                label(out, 32, 58, 'PCT');
-            } else label(out, 16, 58, '--');
-        }
+    if (!(oled.flags & 2)) label(out, 0, 0, view.wired ? 'USB' : view.transport === 2 ? 'BT' : '2G');
+    if (!(oled.flags & 8)) label(out, 16, 0, 'SOCD-' + 'NULF'[view.socd]);
+    label(out, 44, 0, 'DLR'[view.direction]);
+    label(out, 52, 0, String(view.active + 1).padStart(2, '0'));
+    label(out, 64, 0, 'P' + (view.player ? String(view.player) : '-'));
+    if (view.locked) label(out, 76, 0, 'LOCK');
+    else if (view.turbo) label(out, 76, 0, 'TURBO');
+    if (h32) {
+        if (!(oled.flags & 1)) bar(out, 0, 9, view.mv);
         if (!(oled.flags & 16) && view.macros) {
-            label(out, 60, 58, 'MACRO');
+            label(out, 52, 9, 'MACRO');
             for (let i = 0; i < 6; i++) if (view.macros & (1 << i))
-                label(out, 84 + 5 * i, 58, String(i + 1));
+                label(out, 76 + 5 * i, 9, String(i + 1));
         }
+        if (!(oled.flags & 4)) drawStrip(out, view);
+        return;
     }
+    if (!(oled.flags & 16) && view.macros) {
+        label(out, 0, 9, 'MACRO');
+        for (let i = 0; i < 6; i++) if (view.macros & (1 << i))
+            label(out, 36 + 5 * i, 9, String(i + 1));
+    }
+    if (!(oled.flags & 1)) bar(out, 0, 20, view.mv);
+    if (!(oled.flags & 4)) drawKeys(out, view, xyG, key18);
 }

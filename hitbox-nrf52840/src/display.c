@@ -81,10 +81,20 @@ static void draw_keys(uint8_t *f,const struct indicators *v,
         if (x==0 || x==8 || y==0 || y==6 || (v->keys & (1u<<keys[i]))) pixel(f,map[i][0]+x,map[i][1]+y);
     }
 }
+static const uint8_t self[18]={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17};
 static void keys18(uint8_t *f,const struct indicators *v)
 {
-    static const uint8_t self[18]={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17};
     draw_keys(f,v,xy,self,18);
+}
+/* GP2040-style default grid: direction cross, 4x2 action cluster, top row. */
+static const uint8_t xyG[18][2]={{11,33},{11,43},{2,43},{20,43},
+    {38,33},{59,33},{80,33},{101,33},{38,45},{59,45},{80,45},{101,45},
+    {29,55},{41,55},{53,55},{65,55},{77,55},{89,55}};
+/* Single-row 18-key strip for 32-row panels: 7x7 cells, pressed = filled. */
+static void draw_strip(uint8_t *f,const struct indicators *v)
+{
+    for (unsigned i=0;i<18;i++) for (unsigned y=0;y<7;y++) for (unsigned x=0;x<7;x++)
+        if (x==0 || x==6 || y==0 || y==6 || (v->keys & (1u<<i))) pixel(f,i*7+x,25+y);
 }
 /* 8x8 transport icons, row major, MSB left. */
 static const uint8_t icon_usb[8]={0x24,0x24,0xff,0x6c,0x6c,0xff,0x42,0x42};
@@ -153,35 +163,40 @@ void oled_frame(uint8_t f[1024],const struct indicators *v,const struct oled_cfg
         }
         return;
     }
-    /* Classic (layout 0): the v1.3 screen at 64 rows; the compact key map
-       and a single text row at 32 rows (no battery/macro row). */
-    unsigned row=h32?25:49;
-    if (!(o->flags & OLED_FLAG_KEYS)) {
-        if (h32) draw_keys(f,v,xy32,key32,12);
-        else keys18(f,v);
-    }
-    if (!(o->flags & OLED_FLAG_SOCD)) label(f,0,row,socd[v->socd]);
-    label(f,36,row,dir[v->direction]);
-    char player[]={'P',v->player ? (char)('0'+v->player) : '-',0};
-    label(f,60,row,player);
+    /* GP2040-style (layout 0): status bar of compact tokens, a macro row,
+       the battery bar and the hitbox-shaped key grid (a 7x7 key strip at
+       32 rows). */
     if (!(o->flags & OLED_FLAG_MODE))
-        label(f,76,row,v->wired ? "USB" : v->transport==TRANSPORT_BLE ? "BT" : "2G");
-    if (v->locked) label(f,92,row,"LOCK");
-    else if (v->turbo) label(f,92,row,"TURBO");
-    if (!h32) {
-        if (!(o->flags & OLED_FLAG_BAR)) {
-            label(f,0,58,"BAT");
-            if (v->mv) {
-                unsigned pct=v->mv>=4200 ? 100 : v->mv<=3300 ? 0 : (v->mv-3300)/9;
-                char val[]={pct==100?'1':' ',pct>=10?(char)('0'+pct/10%10):' ',(char)('0'+pct%10),0};
-                label(f,16,58,val); label(f,32,58,"PCT");
-            } else label(f,16,58,"--");
-        }
+        label(f,0,0,v->wired ? "USB" : v->transport==TRANSPORT_BLE ? "BT" : "2G");
+    if (!(o->flags & OLED_FLAG_SOCD)) {
+        char token[]={'S','O','C','D','-',"NULF"[v->socd],0};
+        label(f,16,0,token);
+    }
+    char d[]={"DLR"[v->direction],0};
+    label(f,44,0,d);
+    char prof[]={(char)('0'+(v->active+1)/10),(char)('0'+(v->active+1)%10),0};
+    label(f,52,0,prof);
+    char player[]={'P',v->player ? (char)('0'+v->player) : '-',0};
+    label(f,64,0,player);
+    if (v->locked) label(f,76,0,"LOCK");
+    else if (v->turbo) label(f,76,0,"TURBO");
+    if (h32) {
+        if (!(o->flags & OLED_FLAG_BAR)) bar(f,0,9,v->mv);
         if (!(o->flags & OLED_FLAG_MACRO) && v->macros) {
-            label(f,60,58,"MACRO");
+            label(f,52,9,"MACRO");
             for (unsigned i=0;i<MACRO_COUNT;i++) if (v->macros & (1u<<i)) {
-                char n[]={(char)('1'+i),0}; label(f,84+5*i,58,n);
+                char n[]={(char)('1'+i),0}; label(f,76+5*i,9,n);
             }
         }
+        if (!(o->flags & OLED_FLAG_KEYS)) draw_strip(f,v);
+        return;
     }
+    if (!(o->flags & OLED_FLAG_MACRO) && v->macros) {
+        label(f,0,9,"MACRO");
+        for (unsigned i=0;i<MACRO_COUNT;i++) if (v->macros & (1u<<i)) {
+            char n[]={(char)('1'+i),0}; label(f,36+5*i,9,n);
+        }
+    }
+    if (!(o->flags & OLED_FLAG_BAR)) bar(f,0,20,v->mv);
+    if (!(o->flags & OLED_FLAG_KEYS)) draw_keys(f,v,xyG,self,18);
 }

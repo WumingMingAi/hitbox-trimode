@@ -94,7 +94,7 @@ int main(void)
             }
         }
         struct indicators view={.keys=keys.stable,.mv=bat.mv,.locked=cfg.locked,.socd=keys.neutral ? SOCD_NEUTRAL : p->socd,.direction=p->output,
-            .macros=playback.playing,.turbo=playback.pulsing,.wired=active==TRANSPORT_USB,.transport=active};
+            .macros=playback.playing,.turbo=playback.pulsing,.wired=active==TRANSPORT_USB,.transport=active,.active=cfg.active};
         if (active==TRANSPORT_USB) view.player=wired_player(match_saved.slots);
         else if (active==TRANSPORT_ESB) radio_indicators(&view,match_saved.slots);
         match_service();

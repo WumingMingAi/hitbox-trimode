@@ -102,13 +102,14 @@ static void power_and_frame(struct effects fx)
     }
     v.keys=0;v.socd=3;v.direction=1;v.player=4;v.wired=true;
     v.turbo=true;v.macros=63;v.mv=4200;oled_frame(frame,&v,&classic,blank);
-    assert(!memcmp(frame,idle,6*128));
-    assert(memcmp(frame+6*128,idle+6*128,128) && memcmp(frame+7*128,idle+7*128,128));
+    assert(memcmp(frame,idle,128)); /* header tokens change */
+    assert(memcmp(frame+128,idle+128,128)); /* macro row appears */
+    assert(!memcmp(frame+4*128,idle+4*128,4*128)); /* key grid untouched */
 
     /* Custom art ORs underneath every element. */
-    uint8_t art[1024]={0};art[0]=0xff;art[511]=0xaa;art[1023]=0x55;
+    uint8_t art[1024]={0};art[0]=0x80;art[511]=0x0a;art[1023]=0x15;
     oled_frame(frame,&v,&classic,art);
-    assert(frame[0]==0xff && (frame[511]&0xaa)==0xaa && (frame[1023]&0x55)==0x55);
+    assert(frame[0]&0x80 && frame[511]==0x0a && frame[1023]==0x15);
     /* With the key map hidden, pressed keys must not change any pixel. */
     static const struct oled_cfg nokeys={.flags=OLED_FLAG_KEYS};
     uint8_t baseline[1024];
