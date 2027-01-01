@@ -7,7 +7,7 @@
 - **蓝牙**：BLE HOGP 游戏手柄，配对后手机 / 平板 / PC（Steam 等）直接可用
 - **SOCD 清洗**：中立 / 上优先 / 后输入优先 / 先输入优先，4 配置档，连发与宏，全部网页可调
 - **模式切换**：硬件总电源开关决定有线/无线；无线内 **AUX+Start 长按 2 秒**在 2.4G ↔ 蓝牙间切换（断电记忆）
-- **可选 OLED 屏**：SSD1306 接模块 P1.02/P1.07（供电接 VDD），实时显示当前模式（USB / 2G / BT）、电池电量与 18 键按下状态，网页开启、闲置自动熄屏（接线与排障见[用户手册第 9 节](docs/USER_GUIDE.md)）。**v1.4 起支持自定义图案**：网页效果页像素画布自由绘制、布局预设与元素开关、64/32 行面板高度，预览与实体屏逐像素一致
+- **可选 OLED 屏**：SSD1306 接模块 P1.02/P1.07（供电接 VDD），实时显示当前模式（USB / 2G / BT）、电池电量与 18 键按下状态，网页开启、闲置自动熄屏（接线与排障见[用户手册第 9 节](docs/USER_GUIDE.md)）。**v1.2.0 起支持自定义图案**：网页效果页像素画布自由绘制、布局预设与元素开关、64/32 行面板高度，预览与实体屏逐像素一致
 - **无线改键 / 按键测试（与有线一致）**：2.4G 网页连接收器即可读取本体配置、实时显示 18 键；蓝牙按 AUX+Start+LS 进入配置模式后网页蓝牙直连（协议见 [PROTOCOL_SPEC v1.2](docs/PROTOCOL_SPEC.md)）
 
 固件源自 [SkyWithClouds/nrf52840-wireless-hitbox](https://github.com/SkyWithClouds/nrf52840-wireless-hitbox) 与 [SkyWithClouds/gp2040-wireless](https://github.com/SkyWithClouds/gp2040-wireless)（MIT），本仓库在其上新增蓝牙传输与三模状态机。详细使用说明见 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)，开发说明见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)，无线协议见 [docs/PROTOCOL_SPEC.md](docs/PROTOCOL_SPEC.md)。

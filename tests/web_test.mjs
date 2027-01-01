@@ -48,8 +48,8 @@ assert.deepEqual(await link.readCanvas(),art.canvas);
 assert.deepEqual(await link.save(art),art); /* unchanged canvas skips op 9 */
 canvasCap=false;stored=defaults();
 const oldLink=new Link(fake);
-await assert.rejects(oldLink.readCanvas(),/v1\.4/);
-await assert.rejects(oldLink.save(art,true),/v1\.4/);
+await assert.rejects(oldLink.readCanvas(),/v1\.2\.0/);
+await assert.rejects(oldLink.save(art,true),/v1\.2\.0/);
 canvasCap=true;
 const live=new Uint8Array(64);live.set([72,76,1,2]);live[8]=8;live[34]=3;
 assert.equal(liveReport(new DataView(live.buffer)).pressed,8);
