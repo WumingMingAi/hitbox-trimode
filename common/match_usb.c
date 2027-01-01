@@ -159,7 +159,7 @@ void match_usb_service(void)
         if(match_command(cmd.data,reply)) {
             match_usb_reply(reply);
         } else if (match_usb_config_request && cmd.data[0]=='H' && cmd.data[1]=='X' &&
-                   cmd.data[2]==1 && cmd.data[3]>=1 && cmd.data[3]<=11) {
+                   cmd.data[2]==1 && cmd.data[3]>=1 && cmd.data[3]<=13) {
             /* HX config opcodes tunnel to the pad; the reply arrives deferred. */
             match_usb_config_request(cmd.data);
         } else {

@@ -63,6 +63,23 @@ static void config_test(void)
            c.key_r[0]==1 && c.key_r[17]==3);
     q[3]=CMD_KEYS_READ;config_command(&e,&c,q,r,save);
     assert(!r[6] && r[10]==5 && r[11]==6 && r[44]==120 && r[45]==60 && r[46]==1 && r[63]==3);
+
+    /* OLED element positions: one 10-byte message, validated in range. */
+    q[3]=CMD_OLED_STAGE;config_command(&e,&c,q,r,save);
+    assert(r[6]==2); /* outside a transaction */
+    q[3]=CMD_BEGIN;config_command(&e,&c,q,r,save);assert(!r[6] && e.editing);
+    q[3]=CMD_OLED_STAGE;q[10]=5;q[11]=20;q[18]=30;q[19]=40;
+    config_command(&e,&c,q,r,save);
+    assert(!r[6] && e.draft.opos.mode_x==5 && e.draft.opos.socd_x==20 &&
+           e.draft.opos.bar_x==30 && e.draft.opos.bar_y==40);
+    q[3]=CMD_OLED_STAGE;q[19]=56; /* bar_y above the 55-row floor */
+    config_command(&e,&c,q,r,save);
+    assert(r[6]==2 && e.draft.opos.bar_y==40); /* rejected, draft intact */
+    q[3]=CMD_COMMIT;q[8]=c.active;q[9]=c.divider_x10;
+    config_command(&e,&c,q,r,save);
+    assert(!r[6] && c.opos.mode_x==5 && c.opos.bar_x==30 && c.opos.bar_y==40);
+    q[3]=CMD_OLED_READ;config_command(&e,&c,q,r,save);
+    assert(!r[6] && r[10]==5 && r[11]==20 && r[18]==30 && r[19]==40);
 }
 int main(void)
 {

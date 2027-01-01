@@ -33,6 +33,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
             oled=[0,0,0];canvas=Array(1024).fill(0);
             keyPos=[[2,39],[11,33],[20,33],[29,33],[20,45],[46,33],[67,33],[88,33],[109,33],[46,45],[67,45],[88,45],[109,45],[58,55],[72,55],[86,55],[100,55],[114,55]];
             keyR=Array.from({length:18},(_,i)=>i>=13?2:3);
+            oledPos=[0,16,44,52,64,76,0,9,0,20];
             rows=rows;
             productId=3;
             role=1;tunnelFail=false;
@@ -60,13 +61,15 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
                 if (op===10) {this.r.set(this.keyPos.flat(),10);this.r.set(this.keyR,46);}
                 if (op===11) {this.keyPos=Array.from({length:18},(_,i)=>[q[10+2*i],q[11+2*i]]);
                     this.keyR=[...q.slice(46,64)];}
+                if (op===12) this.r.set(this.oledPos,10);
+                if (op===13) this.oledPos=[...q.slice(10,20)];
                 if(op===33)this.net=[...q.slice(8,14)];
                 if(op===35){this.r.set([66,2+n*40,n?39:40],8);this.r.fill(90,11,11+(n?39:40));}
                 if(op===36)this.r[8]=q[8]?1:2;
                 if(op===37 && String.fromCharCode(...q.slice(8,16))!=="UF2!5284")this.r[6]=2;
                 if (op===4) {this.rules=[...q.slice(33,36)];if(q[36]===14)this.oled=[q[37],q[38],q[39]];
                     rows.splice(0,4,...this.draft[0]);fx.splice(0,7,...this.draft[1]); }
-                if (this.tunnelFail && op>=1 && op<=11) this.r[6]=4;
+                if (this.tunnelFail && op>=1 && op<=13) this.r[6]=4;
             }
             async receiveFeatureReport(){ return new DataView(this.r.buffer); }
         }

@@ -6,6 +6,7 @@ _Static_assert(offsetof(struct configuration, fx) == 87, "NVS schema v1");
 _Static_assert(offsetof(struct configuration, canvas) == 418, "NVS schema v5");
 _Static_assert(offsetof(struct configuration, key_pos) == 1442, "NVS schema v6");
 _Static_assert(offsetof(struct configuration, key_r) == 1478, "NVS schema v7");
+_Static_assert(offsetof(struct configuration, opos) == 1496, "NVS schema v8");
 /* HX, version, command, token LE16, result, slot. Profile payload begins at 10. */
 void config_command(struct editor *e, struct configuration *c, const uint8_t *q,
                     uint8_t *r, int (*save)(const struct configuration *))
@@ -42,6 +43,19 @@ void config_command(struct editor *e, struct configuration *c, const uint8_t *q,
         }
         if (!e->editing) { r[6]=2; break; }
         memcpy(&e->draft.canvas[page*(HID_BYTES-10)], q+10, len);
+        break;
+    }
+    case CMD_OLED_READ:
+        memcpy(r+10, &c->opos, sizeof(c->opos));
+        break;
+    case CMD_OLED_STAGE: {
+        if (!e->editing) { r[6]=2; break; }
+        struct oled_pos p;
+        memcpy(&p, q+10, sizeof(p));
+        if (p.mode_x > 127 || p.socd_x > 127 || p.dir_x > 127 || p.prof_x > 127 ||
+            p.player_x > 127 || p.lock_x > 127 || p.macro_x > 127 || p.macro_y > 58 ||
+            p.bar_x > 127 || p.bar_y > 55) { r[6]=2; break; }
+        e->draft.opos = p;
         break;
     }
     case CMD_KEYS_READ:

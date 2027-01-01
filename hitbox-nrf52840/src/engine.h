@@ -19,12 +19,16 @@ enum { OLED_LAYOUT_MAX = 3, OLED_FLAG_BAR = 1, OLED_FLAG_MODE = 2, OLED_FLAG_KEY
        OLED_FLAG_SOCD = 8, OLED_FLAG_MACRO = 16, OLED_FLAGS_MAX = 31, OLED_H32 = 1,
        OLED_CANVAS_BYTES = 1024 };
 struct oled_cfg { uint8_t layout, flags, height; };
+/* Draggable element positions for the default layout (64-row view). The
+   header tokens share row 0 and carry only their x; macro and bar carry
+   both axes. */
+struct oled_pos { uint8_t mode_x, socd_x, dir_x, prof_x, player_x, lock_x, macro_x, macro_y, bar_x, bar_y; };
 struct profile { uint8_t socd, output, debounce, map[KEY_COUNT]; };
 /* transport is the last field: appended in NVS schema v4 without moving anything.
-   oled and canvas follow in v5, key_pos in v6, key_r in v7; all are pure trailing
-   appends so prefix reads migrate old records byte-exactly (settings inside fx
-   never moved). key_r is the per-key disc radius (1-3 px). */
-struct configuration { uint8_t version, active, divider_x10; struct profile profiles[PROFILE_COUNT]; struct effects fx; uint8_t eager, locked, neutral, transport; struct oled_cfg oled; uint8_t canvas[OLED_CANVAS_BYTES]; uint8_t key_pos[18][2]; uint8_t key_r[18]; };
+   oled and canvas follow in v5, key_pos in v6, key_r in v7, opos in v8; all are
+   pure trailing appends so prefix reads migrate old records byte-exactly
+   (settings inside fx never moved). key_r is the per-key disc radius (1-3 px). */
+struct configuration { uint8_t version, active, divider_x10; struct profile profiles[PROFILE_COUNT]; struct effects fx; uint8_t eager, locked, neutral, transport; struct oled_cfg oled; uint8_t canvas[OLED_CANVAS_BYTES]; uint8_t key_pos[18][2]; uint8_t key_r[18]; struct oled_pos opos; };
 struct engine {
     uint32_t raw, stable, changed_ms[KEY_COUNT], logical;
     int8_t priority[2]; /* First direction held on each opposing pair. Zero means a tie. */

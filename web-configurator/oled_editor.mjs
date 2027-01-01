@@ -3,7 +3,7 @@
    framebuffer), drags the key discs to custom grid positions and previews the
    exact firmware rendering via oled.mjs, which CI parity-tests against
    tests/oled_golden.c. */
-import {renderFrame, defaultKeyPos, defaultKeyR} from './oled.mjs';
+import {renderFrame, defaultKeyPos, defaultKeyR, defaultOPos} from './oled.mjs';
 import {actions} from './model.mjs';
 
 const by = id => document.getElementById(id);
@@ -20,7 +20,7 @@ export function oledEditor(getConfig, mark, link) {
     const frame = new Uint8Array(1024);
     let tool = 'pen', dragging = false, anchor = null, last = null, snapshot = null;
     let dirty = false, lastView = null;
-    let dragKey = null, selected = -1;
+    let dragKey = null, dragElem = null, selected = -1;
 
     const ensure = () => {
         const c = getConfig();
@@ -78,10 +78,15 @@ export function oledEditor(getConfig, mark, link) {
         if (!c.keyR) c.keyR = [...defaultKeyR];
         return c.keyR;
     };
+    const opos = () => {
+        const c = getConfig();
+        if (!c.oledPos) c.oledPos = [...defaultOPos];
+        return c.oledPos;
+    };
     function redraw() {
         renderFrame(frame, lastView || {keys: 0, mv: 0, active: 0, player: 0, socd: 0, direction: 0,
             macros: 0, transport: 0, wired: false, turbo: false, locked: false},
-            getConfig().oled, ensure(), keyPos(), keyR());
+            getConfig().oled, ensure(), keyPos(), keyR(), opos());
         for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
             const on = (frame[(y >> 3) * 128 + x] >> (y & 7)) & 1, o = (y * 128 + x) * 4;
             image.data[o] = on ? ON[0] : OFF[0];
@@ -122,6 +127,26 @@ export function oledEditor(getConfig, mark, link) {
         }
         return -1;
     }
+    /* Grab a draggable element: 0 mode, 1 socd, 2 dir, 3 prof, 4 player,
+       5 lock, 6 macro, 7 bar (default layout, 64 rows, element visible). */
+    function elementAt(x, y) {
+        const o = getConfig().oled, p = opos();
+        if (o.layout !== 0 || o.height === 1) return -1;
+        const hits = [
+            [p[0], 0, 12, 5, 0, !(o.flags & 2)],
+            [p[1], 0, 24, 5, 1, !(o.flags & 8)],
+            [p[2], 0, 4, 5, 2, true],
+            [p[3], 0, 8, 5, 3, true],
+            [p[4], 0, 8, 5, 4, true],
+            [p[5], 0, 16, 5, 5, true],
+            [p[6], p[7], 20, 5, 6, !(o.flags & 16) && !!lastView?.macros],
+            [p[8], p[9], 26, 9, 7, !(o.flags & 1)]
+        ];
+        for (const [hx, hy, w, h, e, visible] of hits) {
+            if (visible && x >= hx - 2 && x <= hx + w + 2 && y >= hy - 2 && y <= hy + h + 2) return e;
+        }
+        return -1;
+    }
     canvas.addEventListener('pointerdown', e => {
         if (e.button === 2) { tool = 'eraser'; }
         const [x, y] = pos(e);
@@ -130,6 +155,13 @@ export function oledEditor(getConfig, mark, link) {
             dragKey = key; selected = key;
             dragging = false; snapshot = null;
             syncKeyMap();
+            canvas.setPointerCapture(e.pointerId);
+            return;
+        }
+        const elem = elementAt(x, y);
+        if (elem >= 0) {
+            dragElem = elem;
+            dragging = false; snapshot = null;
             canvas.setPointerCapture(e.pointerId);
             return;
         }
@@ -148,6 +180,14 @@ export function oledEditor(getConfig, mark, link) {
             redraw();
             return;
         }
+        if (dragElem !== null) {
+            const p = opos();
+            if (dragElem <= 5) p[dragElem] = Math.max(0, Math.min(127, x));
+            else if (dragElem === 6) { p[6] = Math.max(0, Math.min(127, x)); p[7] = Math.max(0, Math.min(58, y)); }
+            else { p[8] = Math.max(0, Math.min(127, x)); p[9] = Math.max(0, Math.min(55, y)); }
+            redraw();
+            return;
+        }
         if (!dragging) return;
         if (tool === 'pen' || tool === 'eraser') {
             stroke(last[0], last[1], x, y, tool === 'eraser' ? 0 : 1);
@@ -160,6 +200,7 @@ export function oledEditor(getConfig, mark, link) {
     });
     canvas.addEventListener('pointerup', () => {
         if (dragKey !== null) { dragKey = null; dirty = true; mark(); return; }
+        if (dragElem !== null) { dragElem = null; dirty = true; mark(); return; }
         if (!dragging) return;
         dragging = false; snapshot = null;
         dirty = true; mark();

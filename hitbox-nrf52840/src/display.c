@@ -141,7 +141,7 @@ static void bar(uint8_t *f,unsigned x,unsigned y,uint16_t mv)
 }
 void oled_frame(uint8_t f[1024],const struct indicators *v,const struct oled_cfg *o,
                 const uint8_t canvas[1024],const uint8_t key_pos[18][2],
-                const uint8_t key_r[18])
+                const uint8_t key_r[18],const struct oled_pos *opos)
 {
     static const char *const socd[]={"NEUTRAL","UP","LAST","FIRST"};
     static const char *const dir[]={"DPAD","LS","RS"};
@@ -179,23 +179,23 @@ void oled_frame(uint8_t f[1024],const struct indicators *v,const struct oled_cfg
         }
         return;
     }
-    /* GP2040-style (layout 0): status bar of compact tokens, a macro row,
-       the battery bar and the hitbox-shaped key grid (a 7x7 key strip at
-       32 rows). */
+    /* Default layout: status bar of compact tokens, a macro row, the battery
+       bar and the hitbox-shaped key grid (a 7x7 key strip at 32 rows). The
+       64-row element positions come from opos (dragged in the web editor). */
     if (!(o->flags & OLED_FLAG_MODE))
-        label(f,0,0,v->wired ? "USB" : v->transport==TRANSPORT_BLE ? "BT" : "2G");
+        label(f,opos->mode_x,0,v->wired ? "USB" : v->transport==TRANSPORT_BLE ? "BT" : "2G");
     if (!(o->flags & OLED_FLAG_SOCD)) {
         char token[]={'S','O','C','D','-',"NULF"[v->socd],0};
-        label(f,16,0,token);
+        label(f,opos->socd_x,0,token);
     }
     char d[]={"DLR"[v->direction],0};
-    label(f,44,0,d);
+    label(f,opos->dir_x,0,d);
     char prof[]={(char)('0'+(v->active+1)/10),(char)('0'+(v->active+1)%10),0};
-    label(f,52,0,prof);
+    label(f,opos->prof_x,0,prof);
     char player[]={'P',v->player ? (char)('0'+v->player) : '-',0};
-    label(f,64,0,player);
-    if (v->locked) label(f,76,0,"LOCK");
-    else if (v->turbo) label(f,76,0,"TURBO");
+    label(f,opos->player_x,0,player);
+    if (v->locked) label(f,opos->lock_x,0,"LOCK");
+    else if (v->turbo) label(f,opos->lock_x,0,"TURBO");
     if (h32) {
         if (!(o->flags & OLED_FLAG_BAR)) bar(f,0,9,v->mv);
         if (!(o->flags & OLED_FLAG_MACRO) && v->macros) {
@@ -208,11 +208,11 @@ void oled_frame(uint8_t f[1024],const struct indicators *v,const struct oled_cfg
         return;
     }
     if (!(o->flags & OLED_FLAG_MACRO) && v->macros) {
-        label(f,0,9,"MACRO");
+        label(f,opos->macro_x,opos->macro_y,"MACRO");
         for (unsigned i=0;i<MACRO_COUNT;i++) if (v->macros & (1u<<i)) {
-            char n[]={(char)('1'+i),0}; label(f,36+5*i,9,n);
+            char n[]={(char)('1'+i),0}; label(f,opos->macro_x+36+5*i,opos->macro_y,n);
         }
     }
-    if (!(o->flags & OLED_FLAG_BAR)) bar(f,0,20,v->mv);
+    if (!(o->flags & OLED_FLAG_BAR)) bar(f,opos->bar_x,opos->bar_y,v->mv);
     if (!(o->flags & OLED_FLAG_KEYS)) draw_keys(f,v,key_pos,self,18,key_r);
 }
