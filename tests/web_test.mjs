@@ -39,6 +39,7 @@ assert.deepEqual(await link.save(legacy),legacy);
 await assert.rejects(link.save(initial));extended=true;
 // OLED canvas: paged round-trip, capability gating and the commit marker.
 canvasCap=true;stored=defaults();
+await link.read(); /* re-probe: the legacy block above left extended=false */
 const art=defaults();art.canvas=Array(1024).fill(0);
 art.canvas[0]=0xff;art.canvas[511]=0xaa;art.canvas[1023]=0x55;
 art.oled={layout:2,flags:0x15,height:1};
