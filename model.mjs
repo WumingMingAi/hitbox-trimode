@@ -68,7 +68,7 @@ export class HxLink {
   /* The 1024-byte canvas travels as 19 pages (HID_BYTES-10 bytes each, the
      last page carries only 52) through the same slot byte as the FX records. */
   async readCanvas() {
-    if (!this.canvas) throw new Error('OLED 图案需要 v1.2.0 固件');
+    if (!this.canvas) throw new Error('OLED 图案需要 v1.3.0 固件');
     const bytes=[];
     for (let p=0;p<19;p++) {
       const r=await this.command(8,p);
@@ -81,7 +81,7 @@ export class HxLink {
     if (this.extended===undefined) await this.read();
     if (c.schema===2 && !this.extended) throw new Error('此配置需要 v1.2 固件');
     if (c.rules && !this.rules) throw new Error('赛事配置需要 v1.3 固件');
-    if (canvasChanged && c.canvas && !this.canvas) throw new Error('OLED 图案需要 v1.2.0 固件');
+    if (canvasChanged && c.canvas && !this.canvas) throw new Error('OLED 图案需要 v1.3.0 固件');
     await this.command(2);
     try {
       for (let i=0;i<4;i++) await this.command(3,i,c.profiles[i]);
