@@ -192,3 +192,48 @@ PC 固件启动时根据 NVS 构造 N 个 Xbox Vendor Interface 和一个 HID In
 - 连接：配置连接不触发配对/加密、不调 HIDS 连接路径，游戏手柄 bond 不受影响
 - 退出：GATT 断开即恢复游戏广告；60 秒无连接自动退出；传输切换（AUX+Start）同样退出；配置模式下禁用 5 分钟休眠
 - 首次刷新含配置服务的固件后，Windows 可能缓存旧 GATT 库；若游戏模式配对异常，在蓝牙设置里删除设备重配
+
+## v1.4 OLED 自定义图案
+
+### HX 操作码总表
+
+64 字节 HX 消息（`'H','X',1,op,token LE16,0,slot,active,divider,payload[54]`），回复前 6 字节回显请求：
+
+| op | 名称 | 请求 | 回复 |
+|---|---|---|---|
+| 1 | CMD_READ | slot=配置档 0–3 | r[10..30]=21 字节 profile；r[31]=12 扩展能力、r[32]=13 赛事能力（r[33..35]=eager/locked/neutral）、**r[36]=13 canvas 能力、r[37..39]=oled layout/flags/height** |
+| 2 | CMD_BEGIN | — | 开始编辑事务（draft=live） |
+| 3 | CMD_STAGE | q[10..30]=profile | 写入 draft 配置档 |
+| 4 | CMD_COMMIT | q[8..9]=active/divider；q[32]==13 时 q[33..35]=赛事字节；**q[36]==14 时 q[37..39]=oled 三字段** | 校验后落 NVS；r[6] 0=成功 / 2=拒绝 / 3=Flash 失败 |
+| 5 | CMD_ABORT | — | 丢弃 draft |
+| 6 | CMD_FX_READ | slot 0=settings(18B) 1–6=macro | r[10..]=记录 |
+| 7 | CMD_FX_STAGE | q[10..]=记录 | 写入 draft effects（须在事务内） |
+| **8** | **CMD_CANVAS_READ** | **q[7]=页号 0–18** | **r[10..]=该页位图字节（54 字节/页，末页 52）** |
+| **9** | **CMD_CANVAS_STAGE** | **q[7]=页号，q[10..]=页字节** | **写入 draft.canvas（须在事务内）** |
+
+### 能力字节（CMD_READ）
+
+| 字节 | 值 | 语义 | 引入 |
+|---|---|---|---|
+| r[31] | 12 | 扩展配置（effects/schema 2） | v1.2 |
+| r[32] | 13 | 赛事规则三字节（r[33..35]） | v1.3 |
+| r[36] | 13 | OLED canvas + oled 字段（r[37..39]） | v1.4 |
+
+**r[31] 永不递增**——旧网页对 `r[31]===12` 严格相等，递增会让缓存中的旧网页把新固件误判为旧版（schema 1 回退）。新能力一律占用新字节（从 r[40] 起）。
+
+### 配置记录（NVS v5 与 canvas）
+
+- `struct configuration` 尾部追加 `oled {layout, flags, height}` 与 `canvas[1024]` 升级 **v5**（`offsetof(fx)==87` 不变、`offsetof(canvas)==418`）；`store.c` 迁移梯子 v1→v2→v3→v4→v5 全部为**前缀读 + 尾部补默认值**，v4 记录（415 字节）与 v5 前 415 字节逐字节对齐。**禁止在 `struct settings`（effects 中间）追加字段**——会破坏旧记录字节对齐；配置级字段一律尾部追加。
+- canvas 是 128×64 单色**页格式位图**（1024 字节，每字节 8 个纵向像素，bit0=顶部），固件 `oled_frame()` 直接 `f[i] |= canvas[i]` 铺底。网页编辑器负责像素网格 ↔ 页格式互转；JSON 导出用普通 Array(1024)（Uint8Array 会 stringify 成对象，导入必坏）。
+- 分页：`q[7]=页号 0–18`，每页 54 字节（`HID_BYTES-10`），第 18 页仅 52 字节（1024−18×54）；STAGE 侧按页长钳制 memcpy，越界页 r[6]=2。
+
+### OLED 渲染语义
+
+- 渲染顺序：canvas 铺底 → 按 `layout` 预设叠加元素（0 经典=原布局逐像素不变 / 1 极简=按键图+电量条 / 2 状态栏=图标+玩家+电量条+文字 / 3 纯自定义=只显示 canvas、忽略 flags）→ `flags` 反置位隐藏元素（bit0 电量条 / bit1 模式 / bit2 按键图 / bit3 SOCD 文字 / bit4 宏文字；**bit=1 隐藏**，零值=全显示=旧行为——旧网页保存不会抹掉元素）。
+- 面板高度 `height`：0=64 行（默认）、1=32 行。32 行时按键图压缩为 12 键（方向十字+8 动作键，顶部 6 键不显示）、经典布局无电量/宏行；驱动按高度重初始化（mux 31/63、4/8 页）。
+- 网页预览 `web-configurator/oled.mjs` 是渲染器的逐像素 JS 镜像；CI 黄金向量（`tests/oled_golden.c` 生成 → `tests/oled_parity.mjs` 比对）强制两端一致，改渲染必须同步改 JS 镜像。
+- 接收器隧道门 op 1–**9**（match_usb_service）；旧接收器配新本体时 op 8/9 被拒 r[6]=1——升级需三固件同发。
+
+### 保存即时性
+
+配置写入走既有 BEGIN/STAGE/COMMIT 事务与三路通道（有线/BLE/2.4G）；COMMIT 后实体屏 ≤1 s 呈现新图案（accessory 线程 1 s 周期刷新 + 逐页差异发送），网页实时预览即时。BLE 23 字节 MTU 下 canvas 全量读 + 19 页写 + 回读约 60 次交换 ≈ 2–3 s，网页在保存期间按命令轮询，超时窗口（2500 ms/命令）不受影响。

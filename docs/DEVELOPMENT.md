@@ -90,8 +90,8 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 ## 6. 测试
 
 `scripts/test.sh`（CI protocol 作业）：
-- `protocol_test` 线格式向量（含四个配置帧）；`aircfg_test` 配置分块/重组；`engine_test` SOCD/映射；`effects_test` 连发宏；`store_test` NVS 迁移；`controls_test` 组合键手势（含 SWITCH_MODE/ENTER_CFG）；`ble_map_test` 蓝牙报告向量；`single/full/console` 会话链路；`survey_test` 信道勘测；`web_test.mjs`（接收器隧道语义 + BLE link/live 重组）+ `editor_browser.py`（含接收器角色全流程）网页配置台
-- 接收器：`xinput_test` 玩家灯解析；`multislot_test` 多槽 hub；`esb_test` ESB 会话（发射端复用 `common/transmitter.c`，与 radio-tx 版本一致）
+- `protocol_test` 线格式向量（含四个配置帧）；`aircfg_test` 配置分块/重组；`engine_test` SOCD/映射；`effects_test` 连发宏；`store_test` NVS 迁移；`controls_test` 组合键手势（含 SWITCH_MODE/ENTER_CFG）；`ble_map_test` 蓝牙报告向量；`single/full/console` 会话链路；`survey_test` 信道勘测；`oled_golden | oled_parity` OLED 渲染黄金向量（固件 vs 网页逐像素）；`web_test.mjs`（接收器隧道语义 + BLE link/live 重组 + canvas 分页往返）+ `editor_browser.py`（含接收器角色全流程与 OLED 编辑器绘制/回读）网页配置台
+- 接收器：`xinput_test` 玩家灯解析；`multislot_test` 多槽 hub；`esb_test` ESB 会话（发射端复用 `common/transmitter.c`，与 radio-tx 版本一致）；`tunnel_test` 配置隧道丢块重传
 
 本地跑：`scripts/test.sh`（需要 cc + node）；网页编辑器测试需 Playwright。
 
@@ -99,6 +99,6 @@ enum transport { TRANSPORT_USB=0, TRANSPORT_ESB=1, TRANSPORT_BLE=2 };
 
 - **OLED 屏（已可用，v1.4 起支持自定义图案）**：模块实物引出 P1.01/P1.02/P1.07；`app.overlay` 的 i2c0 默认就是 P1.02/P1.07，接 SSD1306 零固件改动，网页配置台把 accessory 设为 SSD1306 即可。`display.c` 的 `oled_frame()` 是数据驱动渲染：用户 canvas 位图（configuration.canvas[1024]）铺底 + 布局预设（经典/极简/状态/纯自定义）× 元素开关（flags 反置位）× 面板高度 64/32（accessories.c 按高度重初始化 mux）；`web-configurator/oled.mjs` 是逐像素 JS 镜像，CI 用 `tests/oled_golden.c | tests/oled_parity.mjs` 黄金向量保证两端一致。P1.01 可作屏 RST；RGB 仍需改版
 - **无线改键/验键（已完成）**：2.4G 经接收器隧道、蓝牙经配置模式，见 §4.5 与 PROTOCOL_SPEC v1.2
-- **网页改蓝牙设置**：`config.c` 的 CMD_READ 扩展能力字节与 `web-configurator/model.mjs` 同步扩展，可加 transport/广播名编辑（配置通道已通，只差字段）
+- **网页改蓝牙设置**：`config.c` 的 CMD_READ 扩展能力字节与 `web-configurator/model.mjs` 同步扩展，可加 transport/广播名编辑（配置通道已通，只差字段）。**能力字节规则：r[31] 永不递增**（旧网页严格相等 `r[31]===12`，递增会把新固件误判为旧版），新能力占用新字节——r[32]=赛事、r[36]=OLED canvas，下一个从 r[40] 起
 - **蓝牙省电**：休眠后降为慢速广播（`BT_GAP_ADV_SLOW_INT`）
 - **hat+摇杆双输出**：蓝牙报告映射里 hat 与轴并存时同时输出
