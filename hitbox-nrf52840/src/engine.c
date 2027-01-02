@@ -3,12 +3,13 @@
 #define MASK(i) (1u << (i))
 /* Default key grid, classic HitBox arrangement: LS sits left of the
    direction row (LEFT/DOWN/RIGHT), UP below centre (thumb position),
-   then the 4x2 action cluster and the five small function keys. */
+   then the 4x2 action cluster and the five small function keys across
+   the top edge. */
 static const uint8_t default_key_pos[18][2] = {
-    {2,39},
-    {11,33},{20,33},{29,33},{20,45},
-    {46,33},{67,33},{88,33},{109,33},{46,45},{67,45},{88,45},{109,45},
-    {58,55},{72,55},{86,55},{100,55},{114,55}
+    {11,22},
+    {24,19},{38,20},{51,23},{59,40},
+    {79,21},{91,19},{104,18},{116,19},{79,34},{92,31},{104,31},{117,31},
+    {72,6},{83,6},{94,6},{105,6},{116,6}
 };
 void config_defaults(struct configuration *c)
 {
@@ -20,8 +21,8 @@ void config_defaults(struct configuration *c)
     effects_defaults(&c->fx);
     memcpy(c->key_pos, default_key_pos, sizeof(c->key_pos));
     for (unsigned i=0; i<KEY_COUNT; ++i) c->key_r[i] = i>=13 ? 2 : 3;
-    c->opos = (struct oled_pos){.mode_x=0, .socd_x=16, .dir_x=44, .prof_x=52,
-        .player_x=64, .lock_x=76, .macro_x=0, .macro_y=9, .bar_x=0, .bar_y=20};
+    c->opos = (struct oled_pos){.mode_x=3, .socd_x=18, .dir_x=44, .prof_x=52,
+        .player_x=63, .lock_x=76, .macro_x=0, .macro_y=9, .bar_x=4, .bar_y=8};
     for (unsigned i=0; i<PROFILE_COUNT; ++i) {
         c->profiles[i].debounce = 2;
         memcpy(c->profiles[i].map, layout, sizeof(layout));

@@ -31,9 +31,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
         class Board extends EventTarget {
             rules=[0,0,0];net=[183,70,50,218,40,1];
             oled=[0,0,0];canvas=Array(1024).fill(0);
-            keyPos=[[2,39],[11,33],[20,33],[29,33],[20,45],[46,33],[67,33],[88,33],[109,33],[46,45],[67,45],[88,45],[109,45],[58,55],[72,55],[86,55],[100,55],[114,55]];
+            keyPos=[[11,22],[24,19],[38,20],[51,23],[59,40],[79,21],[91,19],[104,18],[116,19],[79,34],[92,31],[104,31],[117,31],[72,6],[83,6],[94,6],[105,6],[116,6]];
             keyR=Array.from({length:18},(_,i)=>i>=13?2:3);
-            oledPos=[0,16,44,52,64,76,0,9,0,20];
+            oledPos=[3,18,44,52,63,76,0,9,4,8];
             rows=rows;
             productId=3;
             role=1;tunnelFail=false;
@@ -124,7 +124,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=root))
     page.locator('#oled-height').select_option('0')
     page.locator('#oled-canvas').scroll_into_view_if_needed()
     box = page.locator('#oled-canvas').bounding_box()
-    page.mouse.move(box['x'] + 50 * 4, box['y'] + 36 * 4)  # key 5 (X) disc centre
+    page.mouse.move(box['x'] + 83 * 4, box['y'] + 24 * 4)  # key 5 (X) disc centre
     page.mouse.down()
     page.mouse.move(box['x'] + 60 * 4, box['y'] + 45 * 4, steps=3)
     page.mouse.up()

@@ -5,8 +5,8 @@ import {scanPage,pins,actions,defaults,validate,Link,BleLink,liveReport,networkB
 const $=id=>document.getElementById(id);
 let config=defaults(), tab=0, key=0, device=null, ble=null, link=null, busy=false;
 let oledEd=null, lastLive=null, shownOled=null;
-const xy=[[7,60],[16,42],[25,42],[34,42],[25,66],[58,32],[70,32],[82,32],[94,32],
-          [58,58],[70,58],[82,58],[94,58],[50,8],[60,8],[70,8],[80,8],[90,8]];
+const xy=[[9,34],[19,30],[30,31],[40,36],[46,63],[62,33],[71,30],[81,28],[91,30],
+          [62,53],[72,48],[81,48],[91,48],[56,9],[65,9],[73,9],[82,9],[91,9]];
 const setStatus=text=>{$('status').textContent=text;};
 const renderEffects=effectsEditor(()=>config.effects,()=>setStatus('当前编辑尚未保存到设备。'));
 let maintenance=false, recommendation=0, lastLock=null;

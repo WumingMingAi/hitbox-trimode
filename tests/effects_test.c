@@ -91,13 +91,13 @@ static void power_and_frame(struct effects fx)
     assert(l.rgb[0][0]>0 && !l.rgb[0][1] && l.rgb[9][1]);
     static const struct oled_cfg classic={0};
     static const uint8_t blank[1024];
-    static const uint8_t pos[18][2]={{2,39},
-        {11,33},{20,33},{29,33},{20,45},
-        {46,33},{67,33},{88,33},{109,33},{46,45},{67,45},{88,45},{109,45},
-        {58,55},{72,55},{86,55},{100,55},{114,55}};
+    static const uint8_t pos[18][2]={{11,22},
+        {24,19},{38,20},{51,23},{59,40},
+        {79,21},{91,19},{104,18},{116,19},{79,34},{92,31},{104,31},{117,31},
+        {72,6},{83,6},{94,6},{105,6},{116,6}};
     static const uint8_t rad[18]={3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,2,2};
-    static const struct oled_pos dflt={.mode_x=0,.socd_x=16,.dir_x=44,.prof_x=52,
-        .player_x=64,.lock_x=76,.macro_x=0,.macro_y=9,.bar_x=0,.bar_y=20};
+    static const struct oled_pos dflt={.mode_x=3,.socd_x=18,.dir_x=44,.prof_x=52,
+        .player_x=63,.lock_x=76,.macro_x=0,.macro_y=9,.bar_x=4,.bar_y=8};
     uint8_t idle[1024],frame[1024];v=(struct indicators){0};oled_frame(idle,&v,&classic,blank,pos,rad,&dflt);
     for (unsigned i=0;i<18;i++) {
         v.keys=K(i);oled_frame(frame,&v,&classic,blank,pos,rad,&dflt);unsigned set=0;

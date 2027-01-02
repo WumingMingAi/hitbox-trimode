@@ -49,7 +49,7 @@ int main(void)
     memset(&loaded,0,sizeof(loaded));
     assert(!store_open(&loaded) && loaded.version==8 &&
            !memcmp(&c,&loaded,offsetof(struct configuration,key_pos)) &&
-           loaded.key_pos[0][0]==2 && loaded.key_pos[0][1]==39);
+           loaded.key_pos[0][0]==11 && loaded.key_pos[0][1]==22);
     /* v6: the per-key disc radii migrate from their defaults. */
     loaded.key_r[0]=1; loaded.key_r[17]=3;
     c=loaded;
@@ -65,7 +65,7 @@ int main(void)
     memset(&loaded,0,sizeof(loaded));
     assert(!store_open(&loaded) && loaded.version==8 &&
            !memcmp(&c,&loaded,offsetof(struct configuration,opos)) &&
-           loaded.opos.bar_x==0 && loaded.opos.bar_y==20);
+           loaded.opos.bar_x==4 && loaded.opos.bar_y==8);
     loaded.locked=loaded.neutral=loaded.eager=1;c=loaded;
     assert(!store_save(&loaded));memset(&loaded,0,sizeof(loaded));
     assert(!store_open(&loaded) && !memcmp(&c,&loaded,sizeof(c)));
