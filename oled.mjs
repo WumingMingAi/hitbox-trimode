@@ -26,16 +26,17 @@ const key32 = [3, 1, 0, 2, 4, 5, 6, 7, 8, 9, 10, 11];
 const xy32b = [[11, 9], [11, 21], [2, 21], [20, 21], [44, 9], [66, 9], [88, 9], [110, 9],
                [44, 21], [66, 21], [88, 21], [110, 21]];
 /* Default key grid, classic HitBox arrangement: LS left of the direction
-   row (LEFT/DOWN/RIGHT), UP below centre, 4x2 actions, five small keys. */
-export const defaultKeyPos = [[2, 39],
-             [11, 33], [20, 33], [29, 33], [20, 45],
-             [46, 33], [67, 33], [88, 33], [109, 33], [46, 45], [67, 45], [88, 45], [109, 45],
-             [58, 55], [72, 55], [86, 55], [100, 55], [114, 55]];
+   row (LEFT/DOWN/RIGHT), UP below centre, 4x2 actions to the right,
+   five small keys across the top edge. */
+export const defaultKeyPos = [[11, 22],
+             [24, 19], [38, 20], [51, 23], [59, 40],
+             [79, 21], [91, 19], [104, 18], [116, 19], [79, 34], [92, 31], [104, 31], [117, 31],
+             [72, 6], [83, 6], [94, 6], [105, 6], [116, 6]];
 /* Per-key disc radii; the five function keys start smaller. */
 export const defaultKeyR = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2];
 /* Draggable element positions for the default layout (64-row view):
    [modeX, socdX, dirX, profX, playerX, lockX, macroX, macroY, barX, barY]. */
-export const defaultOPos = [0, 16, 44, 52, 64, 76, 0, 9, 0, 20];
+export const defaultOPos = [3, 18, 44, 52, 63, 76, 0, 9, 4, 8];
 function drawStrip(f, v, keyR) {
     for (let i = 0; i < 18; i++)
         circle(f, i * 7 + 3, 28, keyR[i], !!(v.keys & (1 << i)));
